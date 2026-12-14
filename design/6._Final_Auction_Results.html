@@ -1,0 +1,396 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGMI Auction League — Final Auction Results</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ae2d40978cdb32d2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F05A28',
+        'on-primary': '#101010',
+        'primary-container': '#5E1700',
+        'on-primary-container': '#FFDBD0',
+        'secondary': '#D83B30',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#690003',
+        'on-secondary-container': '#FFDAD5',
+        'team-alpha': '#2E7CF6',
+        'on-team-alpha': '#181818',
+        'team-alpha-container': '#002E6B',
+        'on-team-alpha-container': '#D8E2FF',
+        'team-bravo': '#F05A28',
+        'on-team-bravo': '#101010',
+        'team-bravo-container': '#5E1700',
+        'on-team-bravo-container': '#FFDBD0',
+        'surface': '#101010',
+        'surface-secondary': '#181818',
+        'surface-card': '#202020',
+        'surface-elevated': '#2A2A2A',
+        'on-surface': '#FFFFFF',
+        'on-surface-muted': '#A0A0A0',
+        'outline': '#313030',
+        'outline-strong': '#474746',
+        'gold': '#E5B84B',
+        'on-gold': '#251A00',
+        'gold-container': '#3F2E00',
+        'on-gold-container': '#FFDF9B',
+        'silver': '#B8C0CC',
+        'on-silver': '#141C25',
+        'silver-container': '#29313A',
+        'on-silver-container': '#DBE3EF',
+        'bronze': '#B9784E',
+        'on-bronze': '#321300',
+        'bronze-container': '#512401',
+        'on-bronze-container': '#FFDBC8',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'error': '#DE3730',
+        'on-error': '#070707',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'title': ['"Afacad Flux"', 'sans-serif'],
+        'body': ['"Afacad Flux"', 'sans-serif'],
+        'label': ['"Afacad Flux"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '64px', letterSpacing: '1px', fontWeight: '800' }],
+        'display-xl-mobile': ['32px', { lineHeight: '34px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg': ['48px', { lineHeight: '50px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'sold-stamp': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'sold-stamp': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sold-stamp': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;700;800&amp;family=Afacad+Flux:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface">
+
+    <!-- Broadcast Top Navigation -->
+    <header class="sticky top-0 z-40 bg-surface-secondary border-b border-outline-strong">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+        <a href="../tournament-home/TournamentHome.html" class="flex items-center gap-gutter-sm shrink-0">
+          <div class="w-9 h-9 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm uppercase">BL</div>
+          <div class="flex flex-col">
+            <span id="nav-title" class="font-headline text-headline-sm uppercase leading-none text-on-surface">BGMI AUCTION LEAGUE</span>
+            <span class="font-label text-label-sm uppercase text-on-surface-muted leading-none">Official Squad Draft</span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-gutter-xs">
+          <a href="../tournament-home/TournamentHome.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Home</a>
+          <a href="../player-rankings/PlayerRankings.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rankings</a>
+          <a href="../random-selection/RandomSelection.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Selection</a>
+          <a href="../live-auction-arena/LiveAuctionArena.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Live Arena</a>
+          <a href="../team-rosters/TeamRosters.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rosters</a>
+          <a href="../final-results/FinalResults.html" class="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase tracking-wider">Results</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline-strong text-on-surface font-label text-label-sm uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-gold"></span>
+            <span id="nav-status-text">COMPLETED</span>
+          </span>
+          <span class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline text-on-surface font-mono text-mono-sm tabular-nums">
+            <span id="nav-sold-count">0</span>/8 SOLD
+          </span>
+          <button id="btn-sound-toggle" type="button" aria-label="Toggle sound" class="inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface rounded-sm border border-outline-strong hover:border-primary transition-colors duration-state-change">
+            <span id="icon-sound" class="material-symbols-outlined text-title-md">volume_up</span>
+          </button>
+        </div>
+      </div>
+
+      <nav aria-label="Mobile" class="lg:hidden flex items-center gap-gutter-xs overflow-x-auto px-gutter-md py-gutter-sm border-t border-outline bg-surface">
+        <a href="../tournament-home/TournamentHome.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Home</a>
+        <a href="../player-rankings/PlayerRankings.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rankings</a>
+        <a href="../random-selection/RandomSelection.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Selection</a>
+        <a href="../live-auction-arena/LiveAuctionArena.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Live Arena</a>
+        <a href="../team-rosters/TeamRosters.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rosters</a>
+        <a href="../final-results/FinalResults.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">Results</a>
+      </nav>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-xl flex flex-col gap-gutter-xl">
+      <!-- Dramatic Tournament Header -->
+      <section class="bg-surface-secondary border border-gold rounded-sm p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+        <div>
+          <span id="results-eyebrow" class="px-gutter-sm py-gutter-xs bg-gold-container text-on-gold-container border border-gold rounded-sm font-label text-label-sm uppercase tracking-wider inline-block mb-gutter-xs">Tournament Draft Summary</span>
+          <h1 class="font-headline text-display-xl-mobile md:text-display-xl uppercase text-on-surface leading-none">FINAL SQUADS REVEALED</h1>
+          <p id="results-subtitle" class="font-body text-body-lg text-on-surface-muted mt-gutter-xs">Complete tournament auction analytics, final rosters, and verified transaction log.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button id="btn-export-summary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-lg uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container">
+            <span class="material-symbols-outlined text-title-md">ios_share</span>
+            <span>Export Results</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Key Auction Stats -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <article class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm uppercase text-on-surface-muted">Highest-Priced Player</span>
+          <span id="stat-top-player" class="font-headline text-headline-md uppercase text-gold">—</span>
+          <span id="stat-top-price" class="font-mono text-mono-md text-on-surface tabular-nums">₹0</span>
+        </article>
+        <article class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm uppercase text-on-surface-muted">Average Purchase Price</span>
+          <span id="stat-avg-price" class="font-mono text-mono-lg text-on-surface tabular-nums">₹0</span>
+          <span class="font-body text-body-md text-on-surface-muted">Across sold players</span>
+        </article>
+        <article class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm uppercase text-on-surface-muted">Total League Spend</span>
+          <span id="stat-total-spend" class="font-mono text-mono-lg text-primary tabular-nums">₹0</span>
+          <span class="font-body text-body-md text-on-surface-muted">Out of ₹2,00,00,000</span>
+        </article>
+        <article class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm uppercase text-on-surface-muted">Draft Completion</span>
+          <span id="stat-completion" class="font-mono text-mono-lg text-success tabular-nums">0 / 8</span>
+          <span class="font-body text-body-md text-on-surface-muted">Mandatory 8-player pool</span>
+        </article>
+      </section>
+
+      <!-- Final Rosters Side by Side -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+        <!-- Alpha Final -->
+        <article class="bg-surface-card border-2 border-team-alpha rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-outline pb-gutter-sm">
+            <div>
+              <h2 id="final-alpha-name" class="font-headline text-headline-lg uppercase text-on-surface">TEAM ALPHA</h2>
+              <p class="font-body text-body-md text-on-surface-muted">Captain: <span id="final-alpha-captain" class="text-on-surface font-semibold">Captain Alpha</span></p>
+            </div>
+            <div class="text-right">
+              <span class="block font-label text-label-sm uppercase text-on-surface-muted">Spent / Remaining</span>
+              <span id="final-alpha-money" class="font-mono text-mono-md text-on-surface tabular-nums">₹0 / ₹1,00,00,000</span>
+            </div>
+          </div>
+          <div id="final-alpha-tiers" class="font-label text-label-sm uppercase text-on-team-alpha-container">Tier Distribution: 0 Elite • 0 Pro • 0 Rookie</div>
+          <ul id="final-alpha-list" class="flex flex-col gap-gutter-xs"></ul>
+        </article>
+
+        <!-- Bravo Final -->
+        <article class="bg-surface-card border-2 border-team-bravo rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-outline pb-gutter-sm">
+            <div>
+              <h2 id="final-bravo-name" class="font-headline text-headline-lg uppercase text-on-surface">TEAM BRAVO</h2>
+              <p class="font-body text-body-md text-on-surface-muted">Captain: <span id="final-bravo-captain" class="text-on-surface font-semibold">Captain Bravo</span></p>
+            </div>
+            <div class="text-right">
+              <span class="block font-label text-label-sm uppercase text-on-surface-muted">Spent / Remaining</span>
+              <span id="final-bravo-money" class="font-mono text-mono-md text-on-surface tabular-nums">₹0 / ₹1,00,00,000</span>
+            </div>
+          </div>
+          <div id="final-bravo-tiers" class="font-label text-label-sm uppercase text-team-bravo">Tier Distribution: 0 Elite • 0 Pro • 0 Rookie</div>
+          <ul id="final-bravo-list" class="flex flex-col gap-gutter-xs"></ul>
+        </article>
+      </section>
+
+      <!-- Complete Auction History -->
+      <section class="bg-surface-secondary border border-outline-strong rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-md uppercase text-on-surface border-b border-outline pb-gutter-sm">Complete Auction History</h2>
+        <ul id="final-history-list" class="max-h-64 overflow-y-auto flex flex-col gap-gutter-xs font-body text-body-md text-on-surface-muted"></ul>
+      </section>
+    </main>
+
+    <!-- Export Summary Modal -->
+    <dialog id="dialog-export" class="bg-surface-card text-on-surface border border-outline-strong rounded-sm p-gutter-lg max-w-xl w-full backdrop:bg-surface/80">
+      <header class="border-b border-outline pb-gutter-sm mb-gutter-md flex items-center justify-between">
+        <h2 class="font-headline text-headline-md uppercase text-on-surface">Export Final Results</h2>
+        <button id="btn-close-export" type="button" aria-label="Close" class="text-on-surface-muted hover:text-on-surface">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <textarea id="export-textarea" readonly rows="12" class="w-full bg-surface border border-outline-strong rounded-sm p-gutter-md font-mono text-mono-sm text-on-surface mb-gutter-md"></textarea>
+      <footer class="flex items-center justify-between gap-gutter-sm">
+        <span id="copy-feedback" class="font-label text-label-sm uppercase text-success" hidden>Copied to clipboard</span>
+        <div class="flex items-center gap-gutter-sm ml-auto">
+          <button id="btn-copy-export" type="button" class="px-gutter-md py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-lg uppercase">Copy Summary</button>
+        </div>
+      </footer>
+    </dialog>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'bgmi_auction_league_v1';
+      const DEFAULT_STATE = {
+        tournamentTitle: 'BGMI AUCTION LEAGUE',
+        status: 'READY',
+        soundMuted: false,
+        eventLog: [],
+        teams: {
+          alpha: { id: 'alpha', name: 'TEAM ALPHA', captain: 'Captain Alpha', purse: 10000000, spent: 0, players: [] },
+          bravo: { id: 'bravo', name: 'TEAM BRAVO', captain: 'Captain Bravo', purse: 10000000, spent: 0, players: [] }
+        },
+        players: [
+          { id: 'p1', name: 'Ankur', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p2', name: 'Sreekar', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p3', name: 'Sai', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p4', name: 'Harsh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p5', name: 'Vansh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p6', name: 'Manish', tier: 2, tierLabel: 'PRO', basePrice: 1000000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p7', name: 'Rohan', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, status: 'AVAILABLE', soldTo: null, soldPrice: null },
+          { id: 'p8', name: 'Kabir', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, status: 'AVAILABLE', soldTo: null, soldPrice: null }
+        ]
+      };
+
+      function loadState() {
+        try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+      function saveState(s) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {} }
+      function formatINR(num) { return '₹' + Number(num).toLocaleString('en-IN'); }
+
+      let state = loadState();
+
+      function renderTeamSummary(key) {
+        const team = state.teams[key];
+        document.getElementById('final-' + key + '-name').textContent = team.name;
+        document.getElementById('final-' + key + '-captain').textContent = team.captain;
+        document.getElementById('final-' + key + '-money').textContent = `${formatINR(team.spent)} / ${formatINR(team.purse)}`;
+
+        const drafted = team.players.map(id => state.players.find(p => p.id === id)).filter(Boolean);
+        const t1 = drafted.filter(p => p.tier === 1).length;
+        const t2 = drafted.filter(p => p.tier === 2).length;
+        const t3 = drafted.filter(p => p.tier === 3).length;
+        document.getElementById('final-' + key + '-tiers').textContent = `Tier Distribution: ${t1} Elite • ${t2} Pro • ${t3} Rookie`;
+
+        const ul = document.getElementById('final-' + key + '-list');
+        ul.innerHTML = drafted.length === 0
+          ? '<li class="text-on-surface-muted font-body text-body-md">No players drafted yet.</li>'
+          : drafted.map(p => `
+            <li class="px-gutter-sm py-gutter-sm bg-surface-secondary border border-outline rounded-sm flex items-center justify-between">
+              <span class="font-headline text-headline-sm uppercase text-on-surface">${p.name} <span class="text-on-surface-muted font-label text-label-sm">(Tier ${p.tier})</span></span>
+              <span class="font-mono text-mono-md text-on-surface tabular-nums">${formatINR(p.soldPrice)}</span>
+            </li>
+          `).join('');
+      }
+
+      function render() {
+        const soldPlayers = state.players.filter(p => p.status === 'SOLD');
+        document.getElementById('nav-title').textContent = state.tournamentTitle;
+        document.getElementById('nav-status-text').textContent = state.status;
+        document.getElementById('nav-sold-count').textContent = soldPlayers.length;
+        document.getElementById('icon-sound').textContent = state.soundMuted ? 'volume_off' : 'volume_up';
+
+        document.getElementById('stat-completion').textContent = soldPlayers.length + ' / 8';
+        const totalSpend = state.teams.alpha.spent + state.teams.bravo.spent;
+        document.getElementById('stat-total-spend').textContent = formatINR(totalSpend);
+
+        if (soldPlayers.length > 0) {
+          const top = soldPlayers.reduce((a, b) => (b.soldPrice > a.soldPrice ? b : a), soldPlayers[0]);
+          document.getElementById('stat-top-player').textContent = top.name.toUpperCase() + ' (' + state.teams[top.soldTo].name + ')';
+          document.getElementById('stat-top-price').textContent = formatINR(top.soldPrice);
+          const avg = Math.round(totalSpend / soldPlayers.length);
+          document.getElementById('stat-avg-price').textContent = formatINR(avg);
+        }
+
+        renderTeamSummary('alpha');
+        renderTeamSummary('bravo');
+
+        const histUl = document.getElementById('final-history-list');
+        histUl.innerHTML = (!state.eventLog || state.eventLog.length === 0)
+          ? '<li>No auction events recorded yet.</li>'
+          : state.eventLog.map(ev => `<li class="border-b border-outline pb-gutter-xs"><span class="font-mono text-mono-sm text-on-surface-muted mr-gutter-xs">[${ev.time}]</span>${ev.text}</li>`).join('');
+      }
+
+      document.getElementById('btn-export-summary').addEventListener('click', function () {
+        const lines = [
+          `${state.tournamentTitle} — FINAL AUCTION RESULTS`,
+          `Status: ${state.status}`,
+          '',
+          `${state.teams.alpha.name} (Captain: ${state.teams.alpha.captain})`,
+          `Spent: ${formatINR(state.teams.alpha.spent)} | Remaining: ${formatINR(state.teams.alpha.purse)}`,
+          ...state.teams.alpha.players.map(id => {
+            const p = state.players.find(pl => pl.id === id);
+            return p ? `- ${p.name} (Tier ${p.tier}): ${formatINR(p.soldPrice)}` : '';
+          }),
+          '',
+          `${state.teams.bravo.name} (Captain: ${state.teams.bravo.captain})`,
+          `Spent: ${formatINR(state.teams.bravo.spent)} | Remaining: ${formatINR(state.teams.bravo.purse)}`,
+          ...state.teams.bravo.players.map(id => {
+            const p = state.players.find(pl => pl.id === id);
+            return p ? `- ${p.name} (Tier ${p.tier}): ${formatINR(p.soldPrice)}` : '';
+          })
+        ];
+        document.getElementById('export-textarea').value = lines.join('\n');
+        document.getElementById('copy-feedback').hidden = true;
+        document.getElementById('dialog-export').showModal();
+      });
+
+      document.getElementById('btn-close-export').addEventListener('click', () => document.getElementById('dialog-export').close());
+      document.getElementById('btn-copy-export').addEventListener('click', function () {
+        const txt = document.getElementById('export-textarea').value;
+        try { navigator.clipboard.writeText(txt); } catch (e) {}
+        document.getElementById('copy-feedback').hidden = false;
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', function () {
+        state.soundMuted = !state.soundMuted;
+        saveState(state);
+        render();
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

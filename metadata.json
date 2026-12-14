@@ -1,0 +1,8 @@
+{
+  "name": "BGMI Auction League",
+  "description": "Official Squad Draft & Live Player Auction Arena for BGMI Auction League.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

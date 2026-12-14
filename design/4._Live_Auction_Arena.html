@@ -1,0 +1,769 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGMI Auction League — Live Auction Arena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ae2d40978cdb32d2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F05A28',
+        'on-primary': '#101010',
+        'primary-container': '#5E1700',
+        'on-primary-container': '#FFDBD0',
+        'secondary': '#D83B30',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#690003',
+        'on-secondary-container': '#FFDAD5',
+        'team-alpha': '#2E7CF6',
+        'on-team-alpha': '#181818',
+        'team-alpha-container': '#002E6B',
+        'on-team-alpha-container': '#D8E2FF',
+        'team-bravo': '#F05A28',
+        'on-team-bravo': '#101010',
+        'team-bravo-container': '#5E1700',
+        'on-team-bravo-container': '#FFDBD0',
+        'surface': '#101010',
+        'surface-secondary': '#181818',
+        'surface-card': '#202020',
+        'surface-elevated': '#2A2A2A',
+        'on-surface': '#FFFFFF',
+        'on-surface-muted': '#A0A0A0',
+        'outline': '#313030',
+        'outline-strong': '#474746',
+        'gold': '#E5B84B',
+        'on-gold': '#251A00',
+        'gold-container': '#3F2E00',
+        'on-gold-container': '#FFDF9B',
+        'silver': '#B8C0CC',
+        'on-silver': '#141C25',
+        'silver-container': '#29313A',
+        'on-silver-container': '#DBE3EF',
+        'bronze': '#B9784E',
+        'on-bronze': '#321300',
+        'bronze-container': '#512401',
+        'on-bronze-container': '#FFDBC8',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'error': '#DE3730',
+        'on-error': '#070707',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'title': ['"Afacad Flux"', 'sans-serif'],
+        'body': ['"Afacad Flux"', 'sans-serif'],
+        'label': ['"Afacad Flux"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '64px', letterSpacing: '1px', fontWeight: '800' }],
+        'display-xl-mobile': ['32px', { lineHeight: '34px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg': ['48px', { lineHeight: '50px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'sold-stamp': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'sold-stamp': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sold-stamp': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;700;800&amp;family=Afacad+Flux:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @keyframes soldStamp {
+      0% { opacity: 0; transform: scale(1.6) rotate(-6deg); }
+      100% { opacity: 1; transform: scale(1) rotate(-3deg); }
+    }
+    .animate-sold-stamp { animation: soldStamp 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface">
+
+    <!-- Broadcast Top Navigation -->
+    <header class="sticky top-0 z-40 bg-surface-secondary border-b border-outline-strong">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+        <a href="../tournament-home/TournamentHome.html" class="flex items-center gap-gutter-sm shrink-0">
+          <div class="w-9 h-9 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm uppercase">BL</div>
+          <div class="flex flex-col">
+            <span id="nav-title" class="font-headline text-headline-sm uppercase leading-none text-on-surface">BGMI AUCTION LEAGUE</span>
+            <span class="font-label text-label-sm uppercase text-on-surface-muted leading-none">Control Room</span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-gutter-xs">
+          <a href="../tournament-home/TournamentHome.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Home</a>
+          <a href="../player-rankings/PlayerRankings.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rankings</a>
+          <a href="../random-selection/RandomSelection.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Selection</a>
+          <a href="../live-auction-arena/LiveAuctionArena.html" class="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase tracking-wider">Live Arena</a>
+          <a href="../team-rosters/TeamRosters.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rosters</a>
+          <a href="../final-results/FinalResults.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Results</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-secondary text-on-secondary font-label text-label-sm uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-on-secondary"></span>
+            <span>LIVE AUCTION</span>
+          </span>
+          <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline-strong text-on-surface font-mono text-mono-sm tabular-nums">
+            <span id="nav-sold-count">0</span>/8 SOLD
+          </span>
+          <button id="btn-fullscreen" type="button" aria-label="Toggle fullscreen" class="hidden sm:inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface rounded-sm border border-outline-strong hover:border-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md">fullscreen</span>
+          </button>
+          <button id="btn-sound-toggle" type="button" aria-label="Toggle sound" class="inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface rounded-sm border border-outline-strong hover:border-primary transition-colors duration-state-change">
+            <span id="icon-sound" class="material-symbols-outlined text-title-md">volume_up</span>
+          </button>
+        </div>
+      </div>
+
+      <nav aria-label="Mobile" class="lg:hidden flex items-center gap-gutter-xs overflow-x-auto px-gutter-md py-gutter-sm border-t border-outline bg-surface">
+        <a href="../tournament-home/TournamentHome.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Home</a>
+        <a href="../player-rankings/PlayerRankings.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rankings</a>
+        <a href="../random-selection/RandomSelection.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Selection</a>
+        <a href="../live-auction-arena/LiveAuctionArena.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">Live Arena</a>
+        <a href="../team-rosters/TeamRosters.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rosters</a>
+        <a href="../final-results/FinalResults.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Results</a>
+      </nav>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- 3-Column Arena Stage (collapses vertically on mobile without hiding controls) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+
+        <!-- LEFT PANEL: TEAM ALPHA (BLUE) -->
+        <section aria-label="Team Alpha" class="lg:col-span-3 order-2 lg:order-1 bg-surface-card border-2 border-team-alpha rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between border-b border-outline pb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDUsk9qB6WcJP0A7QZHJ1WqeLTsPu2bml8h4hZ9TBlMDcibDPmzUEP7jWYninbRpLALgWWuN1rmuVPCxjZsSAPSrXHXtS-2RynaC0Xysk38DsWz-zY6lmL7dbPFtW_Viq4XkXlD6_E9Ppu9I0ulEE-KZICE4rQMK2enEocXreKlJjPQgZaYlWX3mS1lpPGJiB_zuGiRAnRnhEeqDVezImoYZTNmHptFtuZsDsTVmJfSelU16eY-XY7fcYU" alt="Team Alpha" class="w-10 h-10 rounded-sm border border-team-alpha object-cover" data-stitch-original-src="5beae52d6cb13f54===../../images/team_alpha_crest.jpg">
+                <div>
+                  <h2 id="alpha-name" class="font-headline text-headline-md uppercase text-on-surface leading-none">TEAM ALPHA</h2>
+                  <p id="alpha-captain" class="font-body text-body-md text-on-surface-muted">Captain Alpha</p>
+                </div>
+              </div>
+              <span id="alpha-leading-badge" hidden class="px-gutter-xs py-gutter-xs bg-team-alpha text-on-team-alpha rounded-sm font-label text-label-sm uppercase">HIGHEST</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm bg-surface-secondary p-gutter-sm rounded-sm border border-outline">
+              <div class="flex items-center justify-between gap-gutter-xs min-w-0">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Remaining Purse</span>
+                <span id="alpha-purse" class="font-mono text-mono-md text-on-surface tabular-nums">₹1,00,00,000</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs min-w-0 border-t border-outline pt-gutter-xs">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Total Spent</span>
+                <span id="alpha-spent" class="font-mono text-mono-md text-on-team-alpha-container tabular-nums">₹0</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-gutter-xs">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Squad Roster</span>
+                <span id="alpha-capacity" class="font-mono text-mono-sm text-on-surface tabular-nums">1 / 5 (0/4 Bought)</span>
+              </div>
+              <ul id="alpha-roster-list" class="flex flex-col gap-gutter-xs">
+                <!-- Populated by JS -->
+              </ul>
+            </div>
+          </div>
+
+          <button id="btn-bid-alpha" type="button" class="w-full py-gutter-md px-gutter-md bg-team-alpha text-on-team-alpha rounded-sm font-label text-label-lg uppercase tracking-wider hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed transition-opacity duration-state-change">
+            BID FOR ALPHA
+          </button>
+        </section>
+
+        <!-- CENTRE PANEL: ACTIVE PLAYER -->
+        <section aria-label="Active Player Stage" class="lg:col-span-6 order-1 lg:order-2 bg-surface-secondary border border-outline-strong rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <!-- No Active Player Fallback -->
+          <div id="stage-empty" hidden class="flex-1 flex flex-col items-center justify-center text-center py-gutter-xl gap-gutter-md">
+            <span class="material-symbols-outlined text-display-lg text-primary">casino</span>
+            <h1 id="stage-empty-title" class="font-headline text-headline-lg uppercase text-on-surface">No Active Player on Stage</h1>
+            <p id="stage-empty-desc" class="font-body text-body-md text-on-surface-muted max-w-md text-balance">Spin the Random Selection Wheel to draw the next player from the remaining pool.</p>
+            <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+              <a href="../random-selection/RandomSelection.html" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-lg uppercase tracking-wider">
+                <span class="material-symbols-outlined text-title-md">casino</span>
+                <span>Open Selection Wheel</span>
+              </a>
+              <button id="btn-quick-draw" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm bg-surface-card border border-outline-strong text-on-surface rounded-sm font-label text-label-lg uppercase tracking-wider hover:border-primary">
+                <span>Quick Draw Random</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Player View -->
+          <div id="stage-active" class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-outline pb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span id="stage-tier-badge" class="px-gutter-sm py-gutter-xs rounded-sm bg-gold-container text-on-gold-container border border-gold font-label text-label-sm uppercase">Tier 1 — Elite</span>
+                <span id="stage-status-badge" class="px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">ACTIVE LOT</span>
+              </div>
+              <span id="stage-increment-label" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">Increment: ₹2,00,000</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-gutter-lg py-gutter-sm">
+              <img id="stage-avatar" src="https://lh3.googleusercontent.com/aida/ALJJyrB616hniH1P79O6bUBrRb2pCkaUra31nCA-oNql9n30mzUfdkJiwLK6tshIBDzfDtkwKTHGK43fZo4pi3CRf1Fd-IgJat0-WdQl73NqyIVXM7Jx1E2RmH0BCLq0_viKhJ9Yqs6vLcHwWYHy0fbFoXSmuBc74yypO6z55beBg1-g-Z5HrnGOq3cnIrezJkufYg3srhJHr6BTbjAgcZWrmQiGqM7fHEKgXcT6eiifgYR2DGywkvh2" alt="Active player" class="w-32 h-32 sm:w-36 sm:h-36 rounded-sm object-cover border-2 border-primary shrink-0" data-stitch-original-src="53978a3c0b181b41===../../images/player_ankur.jpg">
+              <div class="flex-1 text-center sm:text-left flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Now Auctioning</span>
+                <h1 id="stage-player-name" class="font-headline text-display-xl-mobile md:text-display-xl uppercase text-on-surface leading-none">ANKUR</h1>
+                <span id="stage-base-price" class="font-mono text-mono-md text-on-surface-muted tabular-nums">Base Price: ₹15,00,000</span>
+              </div>
+            </div>
+
+            <!-- Current Highest Bid Box -->
+            <div class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-center">
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Current Highest Bid</span>
+                <span id="stage-current-bid" class="font-mono text-mono-lg text-primary tabular-nums">No Bids Yet</span>
+              </div>
+              <div class="sm:text-right">
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Highest Bidder</span>
+                <span id="stage-highest-bidder" class="font-headline text-headline-md uppercase text-on-surface">OPEN FLOOR</span>
+              </div>
+            </div>
+
+            <!-- Feedback Banner -->
+            <div id="bid-feedback" hidden role="alert" class="px-gutter-md py-gutter-sm rounded-sm bg-error text-on-error font-label text-label-sm uppercase tracking-wider"></div>
+
+            <!-- Host Hammer / Mandatory Allocation Controls -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm pt-gutter-xs">
+              <button id="btn-hammer-sold" type="button" class="py-gutter-sm px-gutter-md bg-success text-on-success rounded-sm font-label text-label-lg uppercase tracking-wider disabled:opacity-35 disabled:cursor-not-allowed">
+                HAMMER SOLD TO HIGHEST BIDDER
+              </button>
+              <button id="btn-compulsory-allocate" type="button" class="py-gutter-sm px-gutter-md bg-surface-elevated border border-outline-strong text-on-surface rounded-sm font-label text-label-sm uppercase tracking-wider hover:border-primary disabled:opacity-35 disabled:cursor-not-allowed">
+                NO BIDS — COMPULSORY ALLOCATE
+              </button>
+            </div>
+
+            <!-- Bid History for Current Player -->
+            <div class="border-t border-outline pt-gutter-sm">
+              <span class="block font-label text-label-sm uppercase text-on-surface-muted mb-gutter-xs">Current Lot Bid History</span>
+              <ul id="stage-bid-history" class="max-h-28 overflow-y-auto flex flex-col gap-gutter-xs text-body-md">
+                <li class="text-on-surface-muted font-mono text-mono-sm">Awaiting opening bid...</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT PANEL: TEAM BRAVO (ORANGE/RED) -->
+        <section aria-label="Team Bravo" class="lg:col-span-3 order-3 bg-surface-card border-2 border-team-bravo rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between border-b border-outline pb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAMxINjr2_cTfBfC0ib9RS_vhdQ9nKuty0kNPrsYS7xi8EyCxw_PDr6WRxmtU0YWr929HORaE8ZKmTFi4rISgeC081n_EVpjtyHPwdgZzB_w3g-89rKIGy-N_fQFY2l9RhZjx1DNr1pKcnmBjU6yXYx6hyIYsiLvTDCnndN7WdvsWwrqn9ujUYgZPYlIfos5fCVk-0tmRm5FnX71HcqLX9gh3EN7tB6CcK39_GJKiRKnw20WLUtaQcGSQ" alt="Team Bravo" class="w-10 h-10 rounded-sm border border-team-bravo object-cover" data-stitch-original-src="4a1d889aa0590ae5===../../images/team_bravo_crest.jpg">
+                <div>
+                  <h2 id="bravo-name" class="font-headline text-headline-md uppercase text-on-surface leading-none">TEAM BRAVO</h2>
+                  <p id="bravo-captain" class="font-body text-body-md text-on-surface-muted">Captain Bravo</p>
+                </div>
+              </div>
+              <span id="bravo-leading-badge" hidden class="px-gutter-xs py-gutter-xs bg-team-bravo text-on-team-bravo rounded-sm font-label text-label-sm uppercase">HIGHEST</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm bg-surface-secondary p-gutter-sm rounded-sm border border-outline">
+              <div class="flex items-center justify-between gap-gutter-xs min-w-0">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Remaining Purse</span>
+                <span id="bravo-purse" class="font-mono text-mono-md text-on-surface tabular-nums">₹1,00,00,000</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs min-w-0 border-t border-outline pt-gutter-xs">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Total Spent</span>
+                <span id="bravo-spent" class="font-mono text-mono-md text-team-bravo tabular-nums">₹0</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-gutter-xs">
+                <span class="font-label text-label-sm uppercase text-on-surface-muted">Squad Roster</span>
+                <span id="bravo-capacity" class="font-mono text-mono-sm text-on-surface tabular-nums">1 / 5 (0/4 Bought)</span>
+              </div>
+              <ul id="bravo-roster-list" class="flex flex-col gap-gutter-xs">
+                <!-- Populated by JS -->
+              </ul>
+            </div>
+          </div>
+
+          <button id="btn-bid-bravo" type="button" class="w-full py-gutter-md px-gutter-md bg-team-bravo text-on-team-bravo rounded-sm font-label text-label-lg uppercase tracking-wider hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed transition-opacity duration-state-change">
+            BID FOR BRAVO
+          </button>
+        </section>
+      </div>
+
+      <!-- BOTTOM SECTION: Activity Log, Available Pool, Auction Progress -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+        <section class="lg:col-span-5 bg-surface-secondary border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-sm">
+          <h3 class="font-headline text-headline-sm uppercase text-on-surface border-b border-outline pb-gutter-xs">Recent Auction Activity</h3>
+          <ul id="event-log-list" class="max-h-36 overflow-y-auto flex flex-col gap-gutter-xs font-body text-body-md text-on-surface-muted">
+            <!-- Populated by JS -->
+          </ul>
+        </section>
+
+        <section class="lg:col-span-4 bg-surface-secondary border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-sm">
+          <h3 class="font-headline text-headline-sm uppercase text-on-surface border-b border-outline pb-gutter-xs">Available Player Pool</h3>
+          <div id="bottom-pool-list" class="grid grid-cols-2 gap-gutter-xs">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <section class="lg:col-span-3 bg-surface-secondary border border-outline-strong rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-sm">
+          <div>
+            <h3 class="font-headline text-headline-sm uppercase text-on-surface border-b border-outline pb-gutter-xs mb-gutter-sm">Auction Progress</h3>
+            <div class="flex items-center justify-between font-mono text-mono-md text-on-surface tabular-nums mb-gutter-xs">
+              <span>Players Sold</span>
+              <span id="progress-text">0 / 8</span>
+            </div>
+            <div class="w-full h-3 bg-surface-card border border-outline rounded-sm overflow-hidden">
+              <div id="progress-bar" class="h-full bg-primary" style="width: 0%"></div>
+            </div>
+          </div>
+          <p class="font-body text-body-md text-on-surface-muted text-balance">Mandatory rule: All 8 players must be sold. No skips or passes.</p>
+        </section>
+      </div>
+    </main>
+
+    <!-- SOLD OVERLAY MODAL -->
+    <dialog id="dialog-sold" class="bg-surface-card text-on-surface border-2 border-primary rounded-sm p-gutter-xl max-w-lg w-full text-center backdrop:bg-surface/90">
+      <div class="flex flex-col items-center gap-gutter-md">
+        <div class="animate-sold-stamp px-gutter-lg py-gutter-xs border-4 border-success text-success font-headline text-display-lg uppercase tracking-widest rounded-sm">
+          SOLD
+        </div>
+        <h2 id="sold-player-name" class="font-headline text-display-lg uppercase text-on-surface leading-none">ANKUR</h2>
+        <p id="sold-method-note" class="font-label text-label-sm uppercase tracking-wider text-on-surface-muted">Awarded via Competitive Bidding</p>
+
+        <div class="w-full bg-surface-secondary border border-outline-strong rounded-sm p-gutter-md grid grid-cols-2 gap-gutter-md">
+          <div>
+            <span class="block font-label text-label-sm uppercase text-on-surface-muted">Winning Team</span>
+            <span id="sold-team-name" class="font-headline text-headline-md uppercase text-primary">TEAM ALPHA</span>
+          </div>
+          <div>
+            <span class="block font-label text-label-sm uppercase text-on-surface-muted">Final Price</span>
+            <span id="sold-final-price" class="font-mono text-mono-lg text-on-surface tabular-nums">₹15,00,000</span>
+          </div>
+        </div>
+
+        <button id="btn-next-player" type="button" class="w-full py-gutter-md px-gutter-lg bg-primary text-on-primary rounded-sm font-label text-label-lg uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container">
+          NEXT PLAYER SELECTION
+        </button>
+      </div>
+    </dialog>
+  </div>
+
+  <script data-stitch-original-script="53978a3c0b181b41===../../images/player_ankur.jpg|||1b53d00f3211064c===../../images/player_sreekar.jpg|||cc1199c26fe11a4e===../../images/player_sai.jpg|||f0f785a14497bd08===../../images/player_harsh.jpg|||987473b73d420338===../../images/player_vansh.jpg|||0611d3f8c330b3cb===../../images/player_manish.jpg|||78dd4e5109d8c464===../../images/player_rookie_1.jpg|||e192c849a08e29d6===../../images/player_rookie_2.jpg">
+    (function () {
+      const STORAGE_KEY = 'bgmi_auction_league_v1';
+      const DEFAULT_STATE = {
+        tournamentTitle: 'BGMI AUCTION LEAGUE',
+        tournamentTagline: 'BUILD YOUR SQUAD. OWN THE BATTLEGROUND.',
+        status: 'READY',
+        soundMuted: false,
+        activePlayerId: null,
+        currentBid: 0,
+        highestBidder: null,
+        bidHistory: [],
+        eventLog: [],
+        lastSoldRecord: null,
+        teams: {
+          alpha: { id: 'alpha', name: 'TEAM ALPHA', captain: 'Captain Alpha', purse: 10000000, spent: 0, players: [] },
+          bravo: { id: 'bravo', name: 'TEAM BRAVO', captain: 'Captain Bravo', purse: 10000000, spent: 0, players: [] }
+        },
+        players: [
+          { id: 'p1', name: 'Ankur', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrB616hniH1P79O6bUBrRb2pCkaUra31nCA-oNql9n30mzUfdkJiwLK6tshIBDzfDtkwKTHGK43fZo4pi3CRf1Fd-IgJat0-WdQl73NqyIVXM7Jx1E2RmH0BCLq0_viKhJ9Yqs6vLcHwWYHy0fbFoXSmuBc74yypO6z55beBg1-g-Z5HrnGOq3cnIrezJkufYg3srhJHr6BTbjAgcZWrmQiGqM7fHEKgXcT6eiifgYR2DGywkvh2' },
+          { id: 'p2', name: 'Sreekar', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrCV7XE6IPvD5gNUVZMDjKdcrSDrUbmaidExx3fTPmPe0n8LOl7GGMhmM-bOq6hrcFQ3ZjY1f2YJut1c0CJMou6jrSJEmout9u-oSrz2tRvR9uL90tmeWjo8-R2XAeto0ox-CVFjKay8GzWlMJUTZ_SSbFeW-sBO4prqYc4iARrd7d4e1cBiMq2RFK8RNvdr01yo-fyzS6yo3sVZBZPW6UKJs1Cwa6DUtEycPyzOL0hcdaAySWdQMao' },
+          { id: 'p3', name: 'Sai', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDfpd6zslO5w7Jowp9KU28LvCTgD_ahysIeUGNsCDQyB2bb6cl4BRNfgv6CDyDEgquQeahKoZtQgMlTPz8CHcjvgF2JiINZfcSg_kVrOG5PFbTobuLv3fjGWWbxpxoU6xWh5Rd2FjKW69gXB7hV98JowO0wT0CPnZ7AcZsKmhxppOfDDaHbTrefT11R3pc_XYY508ReGLhGyi5n507_cDzPbSDoT4H33G9lzfkdZTRJhXa-iA' },
+          { id: 'p4', name: 'Harsh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAlc8ktaTQ3xLI0szJizKpqx7u452SN7aHitM30fkS3uSlX9lQvR7j0GkPzZBzbsJQIiJx9TTT9RlJsO4iSzd_j9xg9Q0HhOf9ReESD9Pv_x229eJNYMSI6F8mJwymv-YCcNK2FF6eyCLGlHr_pSGFTncGE6CSOPTXBWrOIXwT_nzN7rtXmSDqG8BVtPdMGPjBRfdmBF2R-sjz1GeezCmbm8iBj-PyYFTxtOYtoqAHtjxi89bgF' },
+          { id: 'p5', name: 'Vansh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDoqMyems1iMr6niNktW5ZdRQKJ8y9Yu_pW8gYYJwTVeDS3uYo6RkKw2eJHpRIcM6BZK67WxbgSF-gjAFL6joAVaC4ciX94O2WuhcEwwFvnTI-yKInB8CrbDl17DURxoKd9OAmqdPtVArj9FjvTSoT0suA5L6mBq6JauEpQz1Cdej-iH5DqZAnfRCrsc3b2c5ly-7-8RCVisreLyROBWh-vAvknsBUVYpWORTMqAyiTuPlv9AQc' },
+          { id: 'p6', name: 'Manish', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAbDlg7gSLDbgA0lTEBKBUyBHaHY97XfRQFuekjs7XwQn0-nxCD_M6sX6BMiCUNv7V_CNwuHx4eCW6Wr1iJabGTN5DmP0qRxuYGnfS_WfkJbzF6_FoS2QCPPF15K_WNLX1jlfn1zGwu0Ye1bitIc2nBEyGBiNJp558OP2DFbDEvXPR4RFA1vZVq8hlofZPUz3zXuhr6lLG1RPEK5_BsBivQZhCkjHDHPiLuRELsILjRxa35f94Kpg' },
+          { id: 'p7', name: 'Rohan', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, increment: 50000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBjMMGauqVfcLlLl9XIkwwlArlc2x-PnG64_Yu9chibUYsbGTcU8Ja0YJ9dfY_oZs7epdjbxOtGo6eWbzPbgKROtJyMgpvMXtHoXJUDE2oufkQuLUbpMJ-iMdbX0DbmxpN9Flbrk30k57352bFYvouKQf9m2fQD3MxVG3PdyZMkcgFl6exmcUBc6Wk5fRqzctR3p40XslzFNbOhYm6jVSc39c7gImQ2nIxj8FSwFbc0kWDRfnZVEpV_OA' },
+          { id: 'p8', name: 'Kabir', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, increment: 50000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrD2N5VqLxfzO9GC81yEFyQA9PWSjR4TM3nWZRRWV2jZgfFPSfipohMpCgH858cKTnh8apT1gi5l1zXoMWc9tyl69HS8l1gnCl6ZZU6TmezIWoin6omocjmrHy8sN4_OzBooAbc6PVDvOCsHUGBsTkNa4M2H3O7I2ktR1SMH7dYceUGInvgouo8KySiQxQ-lIY7FzVYA24pyqME5K0jMfYK-4Q66mBpcr2RczpKLay4LpDONZYVqwV_KrA' }
+        ]
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      function saveState(s) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+      }
+
+      function formatINR(num) { return '₹' + Number(num).toLocaleString('en-IN'); }
+
+      function playGavel(isSold) {
+        if (state.soundMuted) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = isSold ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(isSold ? 523 : 680, ctx.currentTime);
+          if (isSold) osc.frequency.setValueAtTime(784, ctx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (isSold ? 0.35 : 0.09));
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + (isSold ? 0.35 : 0.09));
+        } catch (e) {}
+      }
+
+      let state = loadState();
+      let feedbackTimeout = null;
+
+      function showFeedback(msg) {
+        const el = document.getElementById('bid-feedback');
+        el.textContent = msg;
+        el.hidden = false;
+        if (feedbackTimeout) clearTimeout(feedbackTimeout);
+        feedbackTimeout = setTimeout(() => { el.hidden = true; }, 3200);
+      }
+
+      function renderRoster(teamKey, listId) {
+        const team = state.teams[teamKey];
+        const ul = document.getElementById(listId);
+        const items = [
+          `<li class="px-gutter-sm py-gutter-xs bg-surface-secondary border border-outline-strong rounded-sm flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface font-semibold">${team.captain}</span>
+            <span class="font-label text-label-sm uppercase text-primary">CAPTAIN</span>
+          </li>`
+        ];
+        for (let i = 0; i < 4; i++) {
+          const pid = team.players[i];
+          if (pid) {
+            const p = state.players.find(pl => pl.id === pid);
+            items.push(`
+              <li class="px-gutter-sm py-gutter-xs bg-surface border border-outline rounded-sm flex items-center justify-between">
+                <span class="font-headline text-headline-sm uppercase text-on-surface">${p ? p.name : 'Player'}</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">${p && p.soldPrice ? formatINR(p.soldPrice) : ''}</span>
+              </li>
+            `);
+          } else {
+            items.push(`
+              <li class="px-gutter-sm py-gutter-xs bg-surface/50 border border-outline border-dashed rounded-sm flex items-center justify-between text-on-surface-muted">
+                <span class="font-label text-label-sm uppercase">Open Slot ${i + 1}</span>
+                <span class="font-mono text-mono-sm">—</span>
+              </li>
+            `);
+          }
+        }
+        ul.innerHTML = items.join('');
+      }
+
+      function render() {
+        const soldCount = state.players.filter(p => p.status === 'SOLD').length;
+        const activePlayer = state.players.find(p => p.id === state.activePlayerId);
+
+        document.getElementById('nav-title').textContent = state.tournamentTitle;
+        document.getElementById('nav-sold-count').textContent = soldCount;
+        document.getElementById('icon-sound').textContent = state.soundMuted ? 'volume_off' : 'volume_up';
+        document.getElementById('progress-text').textContent = soldCount + ' / 8';
+        document.getElementById('progress-bar').style.width = ((soldCount / 8) * 100) + '%';
+
+        // Team Alpha
+        const alpha = state.teams.alpha;
+        document.getElementById('alpha-name').textContent = alpha.name;
+        document.getElementById('alpha-captain').textContent = alpha.captain;
+        document.getElementById('alpha-purse').textContent = formatINR(alpha.purse);
+        document.getElementById('alpha-spent').textContent = formatINR(alpha.spent);
+        document.getElementById('alpha-capacity').textContent = `${alpha.players.length + 1} / 5 (${alpha.players.length}/4 Bought)`;
+        document.getElementById('alpha-leading-badge').hidden = state.highestBidder !== 'alpha';
+        renderRoster('alpha', 'alpha-roster-list');
+
+        // Team Bravo
+        const bravo = state.teams.bravo;
+        document.getElementById('bravo-name').textContent = bravo.name;
+        document.getElementById('bravo-captain').textContent = bravo.captain;
+        document.getElementById('bravo-purse').textContent = formatINR(bravo.purse);
+        document.getElementById('bravo-spent').textContent = formatINR(bravo.spent);
+        document.getElementById('bravo-capacity').textContent = `${bravo.players.length + 1} / 5 (${bravo.players.length}/4 Bought)`;
+        document.getElementById('bravo-leading-badge').hidden = state.highestBidder !== 'bravo';
+        renderRoster('bravo', 'bravo-roster-list');
+
+        const btnAlpha = document.getElementById('btn-bid-alpha');
+        const btnBravo = document.getElementById('btn-bid-bravo');
+        const btnHammer = document.getElementById('btn-hammer-sold');
+        const btnCompulsory = document.getElementById('btn-compulsory-allocate');
+
+        if (!activePlayer) {
+          document.getElementById('stage-empty').hidden = false;
+          document.getElementById('stage-active').hidden = true;
+          if (soldCount === 8) {
+            document.getElementById('stage-empty-title').textContent = 'Auction Completed — 8/8 Sold';
+            document.getElementById('stage-empty-desc').textContent = 'Both squads are complete. View the Final Auction Results.';
+            document.getElementById('btn-quick-draw').hidden = true;
+          }
+          btnAlpha.disabled = true;
+          btnBravo.disabled = true;
+        } else {
+          document.getElementById('stage-empty').hidden = true;
+          document.getElementById('stage-active').hidden = false;
+
+          document.getElementById('stage-avatar').src = activePlayer.avatar;
+          document.getElementById('stage-player-name').textContent = activePlayer.name.toUpperCase();
+          document.getElementById('stage-base-price').textContent = 'Base Price: ' + formatINR(activePlayer.basePrice);
+          document.getElementById('stage-increment-label').textContent = 'Min Increment: ' + formatINR(activePlayer.increment);
+
+          const tierBadge = document.getElementById('stage-tier-badge');
+          if (activePlayer.tier === 1) {
+            tierBadge.textContent = 'Tier 1 — Elite';
+            tierBadge.className = 'px-gutter-sm py-gutter-xs rounded-sm bg-gold-container text-on-gold-container border border-gold font-label text-label-sm uppercase';
+          } else if (activePlayer.tier === 2) {
+            tierBadge.textContent = 'Tier 2 — Pro';
+            tierBadge.className = 'px-gutter-sm py-gutter-xs rounded-sm bg-silver-container text-on-silver-container border border-silver font-label text-label-sm uppercase';
+          } else {
+            tierBadge.textContent = 'Tier 3 — Rookie';
+            tierBadge.className = 'px-gutter-sm py-gutter-xs rounded-sm bg-bronze-container text-on-bronze-container border border-bronze font-label text-label-sm uppercase';
+          }
+
+          const nextBid = state.highestBidder === null ? activePlayer.basePrice : state.currentBid + activePlayer.increment;
+          document.getElementById('stage-current-bid').textContent = state.highestBidder ? formatINR(state.currentBid) : formatINR(activePlayer.basePrice) + ' (OPEN)';
+          document.getElementById('stage-highest-bidder').textContent = state.highestBidder ? state.teams[state.highestBidder].name : 'NO BIDS YET';
+          document.getElementById('stage-highest-bidder').className = 'font-headline text-headline-md uppercase ' + (state.highestBidder === 'alpha' ? 'text-team-alpha' : (state.highestBidder === 'bravo' ? 'text-team-bravo' : 'text-on-surface-muted'));
+
+          btnAlpha.textContent = state.highestBidder === null
+            ? `OPEN BID ${formatINR(activePlayer.basePrice)}`
+            : `BID ${formatINR(nextBid)}`;
+          btnBravo.textContent = state.highestBidder === null
+            ? `OPEN BID ${formatINR(activePlayer.basePrice)}`
+            : `BID ${formatINR(nextBid)}`;
+
+          btnAlpha.disabled = alpha.players.length >= 4 || alpha.purse < nextBid || state.highestBidder === 'alpha';
+          btnBravo.disabled = bravo.players.length >= 4 || bravo.purse < nextBid || state.highestBidder === 'bravo';
+          btnHammer.disabled = state.highestBidder === null;
+          btnCompulsory.disabled = state.highestBidder !== null;
+
+          const histUl = document.getElementById('stage-bid-history');
+          if (state.bidHistory.length === 0) {
+            histUl.innerHTML = '<li class="text-on-surface-muted font-mono text-mono-sm">Awaiting opening bid...</li>';
+          } else {
+            histUl.innerHTML = state.bidHistory.map(b => `
+              <li class="flex items-center justify-between font-mono text-mono-sm">
+                <span class="${b.teamId === 'alpha' ? 'text-team-alpha' : 'text-team-bravo'}">${b.teamName}</span>
+                <span class="text-on-surface tabular-nums">${formatINR(b.amount)}</span>
+              </li>
+            `).join('');
+          }
+        }
+
+        // Event log
+        const logUl = document.getElementById('event-log-list');
+        logUl.innerHTML = state.eventLog.length === 0
+          ? '<li>No auction events recorded yet.</li>'
+          : state.eventLog.slice(0, 12).map(ev => `<li class="border-b border-outline pb-gutter-xs"><span class="font-mono text-mono-sm text-on-surface-muted mr-gutter-xs">[${ev.time}]</span>${ev.text}</li>`).join('');
+
+        // Bottom pool
+        const poolDiv = document.getElementById('bottom-pool-list');
+        poolDiv.innerHTML = state.players.map(p => `
+          <div class="px-gutter-sm py-gutter-xs rounded-sm border ${p.status === 'SOLD' ? 'border-outline bg-surface text-on-surface-muted opacity-50' : (p.status === 'ACTIVE' ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-strong bg-surface-card text-on-surface')} flex items-center justify-between">
+            <span class="font-headline text-headline-sm uppercase">${p.name}</span>
+            <span class="font-label text-label-sm uppercase">${p.status}</span>
+          </div>
+        `).join('');
+      }
+
+      function placeBid(teamId) {
+        const activePlayer = state.players.find(p => p.id === state.activePlayerId);
+        if (!activePlayer) return;
+        const team = state.teams[teamId];
+        const nextBid = state.highestBidder === null ? activePlayer.basePrice : state.currentBid + activePlayer.increment;
+
+        if (state.highestBidder === teamId) {
+          showFeedback(`${team.name} already holds the highest bid.`);
+          return;
+        }
+        if (team.players.length >= 4) {
+          showFeedback(`${team.name} roster is full (4/4 purchased).`);
+          return;
+        }
+        if (team.purse < nextBid) {
+          showFeedback(`${team.name} has insufficient purse (${formatINR(team.purse)}).`);
+          return;
+        }
+
+        state.currentBid = nextBid;
+        state.highestBidder = teamId;
+        state.bidHistory.unshift({ teamId, teamName: team.name, amount: nextBid });
+        state.eventLog.unshift({
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          text: `${team.name} bid ${formatINR(nextBid)} for ${activePlayer.name}.`
+        });
+        saveState(state);
+        playGavel(false);
+        render();
+      }
+
+      function finalizeSale(teamId, price, methodText) {
+        const activePlayer = state.players.find(p => p.id === state.activePlayerId);
+        if (!activePlayer) return;
+        const team = state.teams[teamId];
+        if (team.players.includes(activePlayer.id)) return; // prevent duplicate
+
+        activePlayer.status = 'SOLD';
+        activePlayer.soldTo = teamId;
+        activePlayer.soldPrice = price;
+
+        team.players.push(activePlayer.id);
+        team.purse -= price;
+        team.spent += price;
+
+        const soldCount = state.players.filter(p => p.status === 'SOLD').length;
+        state.activePlayerId = null;
+        state.currentBid = 0;
+        state.highestBidder = null;
+        state.status = soldCount === 8 ? 'COMPLETED' : 'NEXT_PLAYER';
+        state.eventLog.unshift({
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          text: `SOLD: ${activePlayer.name} → ${team.name} for ${formatINR(price)} (${methodText}).`
+        });
+
+        saveState(state);
+        playGavel(true);
+        render();
+
+        document.getElementById('sold-player-name').textContent = activePlayer.name.toUpperCase();
+        document.getElementById('sold-method-note').textContent = methodText;
+        document.getElementById('sold-team-name').textContent = team.name;
+        document.getElementById('sold-team-name').className = 'font-headline text-headline-md uppercase ' + (teamId === 'alpha' ? 'text-team-alpha' : 'text-team-bravo');
+        document.getElementById('sold-final-price').textContent = formatINR(price);
+        document.getElementById('btn-next-player').textContent = soldCount === 8 ? 'VIEW FINAL RESULTS' : 'NEXT PLAYER SELECTION';
+        document.getElementById('dialog-sold').showModal();
+      }
+
+      document.getElementById('btn-bid-alpha').addEventListener('click', () => placeBid('alpha'));
+      document.getElementById('btn-bid-bravo').addEventListener('click', () => placeBid('bravo'));
+
+      document.getElementById('btn-hammer-sold').addEventListener('click', function () {
+        if (!state.highestBidder) return;
+        finalizeSale(state.highestBidder, state.currentBid, 'Competitive Bidding');
+      });
+
+      document.getElementById('btn-compulsory-allocate').addEventListener('click', function () {
+        const activePlayer = state.players.find(p => p.id === state.activePlayerId);
+        if (!activePlayer || state.highestBidder !== null) return;
+
+        const eligible = ['alpha', 'bravo'].filter(id => {
+          const t = state.teams[id];
+          return t.players.length < 4 && t.purse >= activePlayer.basePrice;
+        });
+        if (eligible.length === 0) {
+          showFeedback('No eligible team can afford this player.');
+          return;
+        }
+
+        let winnerId;
+        let reason;
+        if (eligible.length === 1) {
+          winnerId = eligible[0];
+          reason = 'Compulsory Allocation (Only Eligible Squad)';
+        } else {
+          const spentA = state.teams.alpha.spent;
+          const spentB = state.teams.bravo.spent;
+          if (spentA < spentB) {
+            winnerId = 'alpha';
+            reason = 'Compulsory Allocation (Lower Cumulative Spending)';
+          } else if (spentB < spentA) {
+            winnerId = 'bravo';
+            reason = 'Compulsory Allocation (Lower Cumulative Spending)';
+          } else {
+            winnerId = Math.random() < 0.5 ? 'alpha' : 'bravo';
+            reason = 'Compulsory Allocation (Equal Spending — Fair Random Tie-Breaker)';
+          }
+        }
+        finalizeSale(winnerId, activePlayer.basePrice, reason);
+      });
+
+      document.getElementById('btn-next-player').addEventListener('click', function () {
+        document.getElementById('dialog-sold').close();
+        if (state.status === 'COMPLETED') {
+          window.location.href = '../final-results/FinalResults.html';
+        } else {
+          window.location.href = '../random-selection/RandomSelection.html';
+        }
+      });
+
+      document.getElementById('btn-quick-draw').addEventListener('click', function () {
+        const available = state.players.filter(p => p.status === 'AVAILABLE');
+        if (available.length === 0) return;
+        const chosen = available[Math.floor(Math.random() * available.length)];
+        chosen.status = 'ACTIVE';
+        state.activePlayerId = chosen.id;
+        state.status = 'AUCTION_ACTIVE';
+        state.currentBid = 0;
+        state.highestBidder = null;
+        state.bidHistory = [];
+        state.eventLog.unshift({
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          text: `${chosen.name} drawn to the Live Arena stage.`
+        });
+        saveState(state);
+        render();
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', function () {
+        state.soundMuted = !state.soundMuted;
+        saveState(state);
+        render();
+      });
+
+      document.getElementById('btn-fullscreen').addEventListener('click', function () {
+        try {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+          else document.exitFullscreen();
+        } catch (e) {}
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

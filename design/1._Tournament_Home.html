@@ -1,0 +1,590 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGMI Auction League — Tournament Home</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ae2d40978cdb32d2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F05A28',
+        'on-primary': '#101010',
+        'primary-container': '#5E1700',
+        'on-primary-container': '#FFDBD0',
+        'secondary': '#D83B30',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#690003',
+        'on-secondary-container': '#FFDAD5',
+        'team-alpha': '#2E7CF6',
+        'on-team-alpha': '#181818',
+        'team-alpha-container': '#002E6B',
+        'on-team-alpha-container': '#D8E2FF',
+        'team-bravo': '#F05A28',
+        'on-team-bravo': '#101010',
+        'team-bravo-container': '#5E1700',
+        'on-team-bravo-container': '#FFDBD0',
+        'surface': '#101010',
+        'surface-secondary': '#181818',
+        'surface-card': '#202020',
+        'surface-elevated': '#2A2A2A',
+        'on-surface': '#FFFFFF',
+        'on-surface-muted': '#A0A0A0',
+        'outline': '#313030',
+        'outline-strong': '#474746',
+        'gold': '#E5B84B',
+        'on-gold': '#251A00',
+        'gold-container': '#3F2E00',
+        'on-gold-container': '#FFDF9B',
+        'silver': '#B8C0CC',
+        'on-silver': '#141C25',
+        'silver-container': '#29313A',
+        'on-silver-container': '#DBE3EF',
+        'bronze': '#B9784E',
+        'on-bronze': '#321300',
+        'bronze-container': '#512401',
+        'on-bronze-container': '#FFDBC8',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'error': '#DE3730',
+        'on-error': '#070707',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'title': ['"Afacad Flux"', 'sans-serif'],
+        'body': ['"Afacad Flux"', 'sans-serif'],
+        'label': ['"Afacad Flux"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '64px', letterSpacing: '1px', fontWeight: '800' }],
+        'display-xl-mobile': ['32px', { lineHeight: '34px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg': ['48px', { lineHeight: '50px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'sold-stamp': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'sold-stamp': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sold-stamp': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;700;800&amp;family=Afacad+Flux:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface">
+
+    <!-- Broadcast Top Navigation -->
+    <header class="sticky top-0 z-40 bg-surface-secondary border-b border-outline-strong">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+        <a href="../tournament-home/TournamentHome.html" class="flex items-center gap-gutter-sm shrink-0">
+          <div class="w-9 h-9 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm uppercase">
+            <span data-design-text-token="headline-sm">BL</span>
+          </div>
+          <div class="flex flex-col">
+            <span id="nav-title" data-design-text-token="headline-sm" class="font-headline text-headline-sm uppercase leading-none text-on-surface">BGMI AUCTION LEAGUE</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-muted leading-none">Official Squad Draft</span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-gutter-xs">
+          <a href="../tournament-home/TournamentHome.html" class="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase tracking-wider">Home</a>
+          <a href="../player-rankings/PlayerRankings.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rankings</a>
+          <a href="../random-selection/RandomSelection.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Selection</a>
+          <a href="../live-auction-arena/LiveAuctionArena.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Live Arena</a>
+          <a href="../team-rosters/TeamRosters.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rosters</a>
+          <a href="../final-results/FinalResults.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Results</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span id="nav-status-badge" data-component-id="badge-live" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline-strong text-on-surface font-label text-label-sm uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-primary"></span>
+            <span id="nav-status-text" data-design-text-token="label-sm">READY</span>
+          </span>
+          <span class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline text-on-surface font-mono text-mono-sm tabular-nums">
+            <span id="nav-sold-count">0</span>/8 SOLD
+          </span>
+          <button id="btn-sound-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle sound" class="inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface rounded-sm border border-outline-strong hover:border-primary transition-colors duration-state-change">
+            <span id="icon-sound" class="material-symbols-outlined text-title-md">volume_up</span>
+          </button>
+          <button id="btn-fullscreen" type="button" aria-label="Toggle fullscreen" class="hidden sm:inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface rounded-sm border border-outline-strong hover:border-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md">fullscreen</span>
+          </button>
+          <button id="btn-open-reset" type="button" aria-label="Reset auction" class="inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface-muted hover:text-on-surface rounded-sm border border-outline-strong hover:border-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md">restart_alt</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Strip -->
+      <nav aria-label="Mobile" class="lg:hidden flex items-center gap-gutter-xs overflow-x-auto px-gutter-md py-gutter-sm border-t border-outline bg-surface">
+        <a href="../tournament-home/TournamentHome.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">Home</a>
+        <a href="../player-rankings/PlayerRankings.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rankings</a>
+        <a href="../random-selection/RandomSelection.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Selection</a>
+        <a href="../live-auction-arena/LiveAuctionArena.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Live Arena</a>
+        <a href="../team-rosters/TeamRosters.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rosters</a>
+        <a href="../final-results/FinalResults.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Results</a>
+      </nav>
+    </header>
+
+    <main class="flex-1">
+      <!-- Hero Broadcast Stage -->
+      <section class="relative border-b border-outline-strong bg-surface-secondary overflow-hidden">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrArWJLIHXk6QxGnrB2bmBoNDqZuUsL1SuJhjqcfq_zzCFNM9NBsx177ti5inNTpqtyNbg3Dux9p36KtvSvlsJdpNMh7nWR535BOwG5Ht6kSH-QTpo0pWAm6Y3dQNZUWyKUUg-noOWoWUJFq1zd0T9IaCWUdRFWBKFIlQNBRFDzc_q5ByDHmZKYMuo9_wEdem0IgiNG06YSbFol4o7hOzdTonqqeop3rAaujslEEFyz4yhbpzw" alt="Esports tournament stage" class="absolute inset-0 w-full h-full object-cover opacity-35" data-stitch-original-src="42520d90af3f2c6d===../../images/arena_hero.jpg">
+        <div class="absolute inset-0 bg-gradient-to-r from-surface via-surface/85 to-surface/60"></div>
+
+        <div class="relative max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg py-gutter-xl lg:py-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+          <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <span class="px-gutter-sm py-gutter-xs bg-primary-container text-on-primary-container border border-primary font-label text-label-sm uppercase tracking-wider rounded-sm">Season 01 • Private Draft</span>
+              <span id="hero-status-pill" class="px-gutter-sm py-gutter-xs bg-surface-card border border-outline-strong text-on-surface font-mono text-mono-sm uppercase rounded-sm">STATUS: READY</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm">
+                <h1 id="hero-title-display" data-design-text-token="display-xl" class="font-headline text-display-xl-mobile md:text-display-xl uppercase text-on-surface tracking-wide">BGMI AUCTION LEAGUE</h1>
+                <button id="btn-edit-tournament" type="button" aria-label="Edit tournament title and tagline" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface-card border border-outline-strong text-on-surface-muted hover:text-on-surface hover:border-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg">edit</span>
+                </button>
+              </div>
+              <p id="hero-tagline-display" data-design-text-token="title-md" class="font-title text-title-md uppercase tracking-widest text-primary">BUILD YOUR SQUAD. OWN THE BATTLEGROUND.</p>
+            </div>
+
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-muted max-w-prose text-pretty">
+              Two captains enter with ₹1,00,00,000 each to draft four players from an 8-player pool. Random wheel selection, mandatory competitive bidding, zero skips.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-sm">
+              <button id="btn-start-auction" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary px-gutter-xl py-gutter-md rounded-sm border border-primary font-label text-label-lg uppercase tracking-wider transition-colors duration-state-change hover:bg-primary-container hover:text-on-primary-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+                <span id="btn-start-label" data-design-text-token="label-lg">START AUCTION</span>
+              </button>
+              <a href="../player-rankings/PlayerRankings.html" class="inline-flex items-center justify-center gap-gutter-sm bg-surface-card text-on-surface px-gutter-lg py-gutter-md rounded-sm border border-outline-strong font-label text-label-lg uppercase tracking-wider transition-colors duration-state-change hover:border-primary hover:bg-surface-elevated">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">leaderboard</span>
+                <span>PLAYER RANKINGS</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Key Tournament Metrics -->
+          <div class="lg:col-span-4 grid grid-cols-2 gap-gutter-sm">
+            <div class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-on-surface-muted">Starting Purse</span>
+              <span class="font-mono text-mono-md text-on-surface tabular-nums">₹1,00,00,000</span>
+              <span class="font-body text-body-md text-on-surface-muted">Per captain</span>
+            </div>
+            <div class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-on-surface-muted">Player Pool</span>
+              <span class="font-mono text-mono-lg text-on-surface tabular-nums"><span id="metric-available">8</span> / 8</span>
+              <span class="font-body text-body-md text-on-surface-muted">Available</span>
+            </div>
+            <div class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-on-surface-muted">Total Teams</span>
+              <span class="font-mono text-mono-lg text-on-surface tabular-nums">02</span>
+              <span class="font-body text-body-md text-on-surface-muted">5-man squads</span>
+            </div>
+            <div class="bg-surface-card border border-outline-strong rounded-sm p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-on-surface-muted">Auction State</span>
+              <span id="metric-state" class="font-headline text-headline-sm uppercase text-gold">READY</span>
+              <span class="font-body text-body-md text-on-surface-muted">No skips allowed</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Two Captain / Team Panels -->
+      <section class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg py-gutter-xl">
+        <div class="flex items-center justify-between border-b border-outline pb-gutter-sm mb-gutter-lg">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg uppercase text-on-surface">Competing Franchises</h2>
+          <span class="font-label text-label-sm uppercase text-on-surface-muted">Edit team &amp; captain names before draft</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <!-- Team Alpha Panel -->
+          <article class="bg-surface-card border-2 border-team-alpha rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDUsk9qB6WcJP0A7QZHJ1WqeLTsPu2bml8h4hZ9TBlMDcibDPmzUEP7jWYninbRpLALgWWuN1rmuVPCxjZsSAPSrXHXtS-2RynaC0Xysk38DsWz-zY6lmL7dbPFtW_Viq4XkXlD6_E9Ppu9I0ulEE-KZICE4rQMK2enEocXreKlJjPQgZaYlWX3mS1lpPGJiB_zuGiRAnRnhEeqDVezImoYZTNmHptFtuZsDsTVmJfSelU16eY-XY7fcYU" alt="Team Alpha Crest" class="w-16 h-16 rounded-sm border border-team-alpha object-cover" data-stitch-original-src="5beae52d6cb13f54===../../images/team_alpha_crest.jpg">
+                <div>
+                  <span class="inline-block px-gutter-sm py-gutter-xs bg-team-alpha-container text-on-team-alpha-container font-label text-label-sm uppercase rounded-sm mb-gutter-xs">Squad 01 • Blue</span>
+                  <h3 id="alpha-name-display" class="font-headline text-headline-md uppercase text-on-surface">TEAM ALPHA</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Captain: <span id="alpha-captain-display" class="text-on-surface font-semibold">Captain Alpha</span></p>
+                </div>
+              </div>
+              <button id="btn-edit-alpha" type="button" class="px-gutter-sm py-gutter-xs bg-surface-elevated border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface-muted hover:text-on-surface hover:border-team-alpha">Edit</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-md border-t border-outline">
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Purse Left</span>
+                <span id="alpha-purse-display" class="font-mono text-mono-md text-on-surface tabular-nums">₹1,00,00,000</span>
+              </div>
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Purchased</span>
+                <span id="alpha-bought-display" class="font-mono text-mono-md text-on-surface tabular-nums">0 / 4</span>
+              </div>
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Squad Size</span>
+                <span id="alpha-squad-display" class="font-mono text-mono-md text-on-surface tabular-nums">1 / 5</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Team Bravo Panel -->
+          <article class="bg-surface-card border-2 border-team-bravo rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAMxINjr2_cTfBfC0ib9RS_vhdQ9nKuty0kNPrsYS7xi8EyCxw_PDr6WRxmtU0YWr929HORaE8ZKmTFi4rISgeC081n_EVpjtyHPwdgZzB_w3g-89rKIGy-N_fQFY2l9RhZjx1DNr1pKcnmBjU6yXYx6hyIYsiLvTDCnndN7WdvsWwrqn9ujUYgZPYlIfos5fCVk-0tmRm5FnX71HcqLX9gh3EN7tB6CcK39_GJKiRKnw20WLUtaQcGSQ" alt="Team Bravo Crest" class="w-16 h-16 rounded-sm border border-team-bravo object-cover" data-stitch-original-src="4a1d889aa0590ae5===../../images/team_bravo_crest.jpg">
+                <div>
+                  <span class="inline-block px-gutter-sm py-gutter-xs bg-team-bravo-container text-on-team-bravo-container font-label text-label-sm uppercase rounded-sm mb-gutter-xs">Squad 02 • Orange/Red</span>
+                  <h3 id="bravo-name-display" class="font-headline text-headline-md uppercase text-on-surface">TEAM BRAVO</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Captain: <span id="bravo-captain-display" class="text-on-surface font-semibold">Captain Bravo</span></p>
+                </div>
+              </div>
+              <button id="btn-edit-bravo" type="button" class="px-gutter-sm py-gutter-xs bg-surface-elevated border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface-muted hover:text-on-surface hover:border-team-bravo">Edit</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-md border-t border-outline">
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Purse Left</span>
+                <span id="bravo-purse-display" class="font-mono text-mono-md text-on-surface tabular-nums">₹1,00,00,000</span>
+              </div>
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Purchased</span>
+                <span id="bravo-bought-display" class="font-mono text-mono-md text-on-surface tabular-nums">0 / 4</span>
+              </div>
+              <div>
+                <span class="block font-label text-label-sm uppercase text-on-surface-muted">Squad Size</span>
+                <span id="bravo-squad-display" class="font-mono text-mono-md text-on-surface tabular-nums">1 / 5</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Player Tier Distribution -->
+      <section class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg pb-gutter-xl">
+        <div class="flex items-center justify-between border-b border-outline pb-gutter-sm mb-gutter-lg">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg uppercase text-on-surface">Player Tier Distribution</h2>
+          <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">Combined Base Value: ₹85,00,000</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <article class="bg-surface-card border border-gold rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-gutter-xs bg-gold-container text-on-gold-container border border-gold rounded-sm font-label text-label-sm uppercase">Tier 1 — Elite</span>
+              <span class="font-mono text-mono-md text-gold tabular-nums">3 Players</span>
+            </div>
+            <div>
+              <p class="font-headline text-headline-md uppercase text-on-surface">Ankur • Sreekar • Sai</p>
+              <p class="font-body text-body-md text-on-surface-muted mt-gutter-xs">Base: ₹15,00,000 • Min Increment: ₹2,00,000</p>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-silver rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-gutter-xs bg-silver-container text-on-silver-container border border-silver rounded-sm font-label text-label-sm uppercase">Tier 2 — Pro</span>
+              <span class="font-mono text-mono-md text-silver tabular-nums">3 Players</span>
+            </div>
+            <div>
+              <p class="font-headline text-headline-md uppercase text-on-surface">Harsh • Vansh • Manish</p>
+              <p class="font-body text-body-md text-on-surface-muted mt-gutter-xs">Base: ₹10,00,000 • Min Increment: ₹1,00,000</p>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-bronze rounded-sm p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-gutter-xs bg-bronze-container text-on-bronze-container border border-bronze rounded-sm font-label text-label-sm uppercase">Tier 3 — Rookie</span>
+              <span class="font-mono text-mono-md text-bronze tabular-nums">2 Players</span>
+            </div>
+            <div>
+              <p id="tier3-names-preview" class="font-headline text-headline-md uppercase text-on-surface">Rohan • Kabir</p>
+              <p class="font-body text-body-md text-on-surface-muted mt-gutter-xs">Base: ₹5,00,000 • Min Increment: ₹50,000</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Edit Tournament / Team Dialog -->
+    <dialog id="dialog-edit" class="bg-surface-card text-on-surface border border-outline-strong rounded-sm p-gutter-lg max-w-md w-full backdrop:bg-surface/80">
+      <header class="border-b border-outline pb-gutter-sm mb-gutter-md flex items-center justify-between">
+        <h2 id="dialog-edit-title" class="font-headline text-headline-md uppercase text-on-surface">Edit Details</h2>
+        <button id="btn-close-edit" type="button" aria-label="Close" class="text-on-surface-muted hover:text-on-surface">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <form id="form-edit" class="flex flex-col gap-gutter-md">
+        <div>
+          <label for="input-field-1" id="label-field-1" class="block font-label text-label-sm uppercase text-on-surface-muted mb-gutter-xs">Field 1</label>
+          <input id="input-field-1" type="text" required class="w-full bg-surface border border-outline-strong rounded-sm px-gutter-md py-gutter-sm text-on-surface font-body text-body-md focus:border-primary focus:ring-0">
+        </div>
+        <div>
+          <label for="input-field-2" id="label-field-2" class="block font-label text-label-sm uppercase text-on-surface-muted mb-gutter-xs">Field 2</label>
+          <input id="input-field-2" type="text" required class="w-full bg-surface border border-outline-strong rounded-sm px-gutter-md py-gutter-sm text-on-surface font-body text-body-md focus:border-primary focus:ring-0">
+        </div>
+        <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
+          <button id="btn-cancel-edit" type="button" class="px-gutter-md py-gutter-sm bg-surface-elevated text-on-surface border border-outline-strong rounded-sm font-label text-label-lg uppercase">Cancel</button>
+          <button type="submit" class="px-gutter-md py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-lg uppercase">Save Changes</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- Reset Confirmation Dialog -->
+    <dialog id="dialog-reset" role="alertdialog" data-component-id="modal-alert" data-component-type="modal" data-component-variant="alert" class="bg-surface-card text-on-surface border border-outline-strong rounded-sm p-gutter-lg max-w-md w-full backdrop:bg-surface/80">
+      <header class="border-b border-outline pb-gutter-sm mb-gutter-md">
+        <h2 class="font-headline text-headline-md uppercase text-on-surface">Reset Auction?</h2>
+      </header>
+      <div class="mb-gutter-lg">
+        <p class="font-body text-body-md text-on-surface-muted">This will clear all bids, purchased players, and restore both teams to ₹1,00,00,000.</p>
+      </div>
+      <footer class="flex items-center justify-end gap-gutter-sm">
+        <button id="btn-cancel-reset" type="button" class="px-gutter-md py-gutter-sm bg-surface-elevated text-on-surface border border-outline-strong rounded-sm font-label text-label-lg uppercase">Cancel</button>
+        <button id="btn-confirm-reset" type="button" class="px-gutter-md py-gutter-sm bg-secondary text-on-secondary rounded-sm font-label text-label-lg uppercase">Reset Auction</button>
+      </footer>
+    </dialog>
+
+  </div>
+
+  <script data-stitch-original-script="53978a3c0b181b41===../../images/player_ankur.jpg|||1b53d00f3211064c===../../images/player_sreekar.jpg|||cc1199c26fe11a4e===../../images/player_sai.jpg|||f0f785a14497bd08===../../images/player_harsh.jpg|||987473b73d420338===../../images/player_vansh.jpg|||0611d3f8c330b3cb===../../images/player_manish.jpg|||78dd4e5109d8c464===../../images/player_rookie_1.jpg|||e192c849a08e29d6===../../images/player_rookie_2.jpg">
+    (function () {
+      const STORAGE_KEY = 'bgmi_auction_league_v1';
+      const DEFAULT_STATE = {
+        tournamentTitle: 'BGMI AUCTION LEAGUE',
+        tournamentTagline: 'BUILD YOUR SQUAD. OWN THE BATTLEGROUND.',
+        status: 'READY',
+        soundMuted: false,
+        activePlayerId: null,
+        currentBid: 0,
+        highestBidder: null,
+        bidHistory: [],
+        eventLog: [],
+        lastSoldRecord: null,
+        teams: {
+          alpha: { id: 'alpha', name: 'TEAM ALPHA', captain: 'Captain Alpha', purse: 10000000, spent: 0, players: [] },
+          bravo: { id: 'bravo', name: 'TEAM BRAVO', captain: 'Captain Bravo', purse: 10000000, spent: 0, players: [] }
+        },
+        players: [
+          { id: 'p1', name: 'Ankur', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrB616hniH1P79O6bUBrRb2pCkaUra31nCA-oNql9n30mzUfdkJiwLK6tshIBDzfDtkwKTHGK43fZo4pi3CRf1Fd-IgJat0-WdQl73NqyIVXM7Jx1E2RmH0BCLq0_viKhJ9Yqs6vLcHwWYHy0fbFoXSmuBc74yypO6z55beBg1-g-Z5HrnGOq3cnIrezJkufYg3srhJHr6BTbjAgcZWrmQiGqM7fHEKgXcT6eiifgYR2DGywkvh2' },
+          { id: 'p2', name: 'Sreekar', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrCV7XE6IPvD5gNUVZMDjKdcrSDrUbmaidExx3fTPmPe0n8LOl7GGMhmM-bOq6hrcFQ3ZjY1f2YJut1c0CJMou6jrSJEmout9u-oSrz2tRvR9uL90tmeWjo8-R2XAeto0ox-CVFjKay8GzWlMJUTZ_SSbFeW-sBO4prqYc4iARrd7d4e1cBiMq2RFK8RNvdr01yo-fyzS6yo3sVZBZPW6UKJs1Cwa6DUtEycPyzOL0hcdaAySWdQMao' },
+          { id: 'p3', name: 'Sai', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDfpd6zslO5w7Jowp9KU28LvCTgD_ahysIeUGNsCDQyB2bb6cl4BRNfgv6CDyDEgquQeahKoZtQgMlTPz8CHcjvgF2JiINZfcSg_kVrOG5PFbTobuLv3fjGWWbxpxoU6xWh5Rd2FjKW69gXB7hV98JowO0wT0CPnZ7AcZsKmhxppOfDDaHbTrefT11R3pc_XYY508ReGLhGyi5n507_cDzPbSDoT4H33G9lzfkdZTRJhXa-iA' },
+          { id: 'p4', name: 'Harsh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAlc8ktaTQ3xLI0szJizKpqx7u452SN7aHitM30fkS3uSlX9lQvR7j0GkPzZBzbsJQIiJx9TTT9RlJsO4iSzd_j9xg9Q0HhOf9ReESD9Pv_x229eJNYMSI6F8mJwymv-YCcNK2FF6eyCLGlHr_pSGFTncGE6CSOPTXBWrOIXwT_nzN7rtXmSDqG8BVtPdMGPjBRfdmBF2R-sjz1GeezCmbm8iBj-PyYFTxtOYtoqAHtjxi89bgF' },
+          { id: 'p5', name: 'Vansh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDoqMyems1iMr6niNktW5ZdRQKJ8y9Yu_pW8gYYJwTVeDS3uYo6RkKw2eJHpRIcM6BZK67WxbgSF-gjAFL6joAVaC4ciX94O2WuhcEwwFvnTI-yKInB8CrbDl17DURxoKd9OAmqdPtVArj9FjvTSoT0suA5L6mBq6JauEpQz1Cdej-iH5DqZAnfRCrsc3b2c5ly-7-8RCVisreLyROBWh-vAvknsBUVYpWORTMqAyiTuPlv9AQc' },
+          { id: 'p6', name: 'Manish', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAbDlg7gSLDbgA0lTEBKBUyBHaHY97XfRQFuekjs7XwQn0-nxCD_M6sX6BMiCUNv7V_CNwuHx4eCW6Wr1iJabGTN5DmP0qRxuYGnfS_WfkJbzF6_FoS2QCPPF15K_WNLX1jlfn1zGwu0Ye1bitIc2nBEyGBiNJp558OP2DFbDEvXPR4RFA1vZVq8hlofZPUz3zXuhr6lLG1RPEK5_BsBivQZhCkjHDHPiLuRELsILjRxa35f94Kpg' },
+          { id: 'p7', name: 'Rohan', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, increment: 50000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBjMMGauqVfcLlLl9XIkwwlArlc2x-PnG64_Yu9chibUYsbGTcU8Ja0YJ9dfY_oZs7epdjbxOtGo6eWbzPbgKROtJyMgpvMXtHoXJUDE2oufkQuLUbpMJ-iMdbX0DbmxpN9Flbrk30k57352bFYvouKQf9m2fQD3MxVG3PdyZMkcgFl6exmcUBc6Wk5fRqzctR3p40XslzFNbOhYm6jVSc39c7gImQ2nIxj8FSwFbc0kWDRfnZVEpV_OA' },
+          { id: 'p8', name: 'Kabir', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, increment: 50000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrD2N5VqLxfzO9GC81yEFyQA9PWSjR4TM3nWZRRWV2jZgfFPSfipohMpCgH858cKTnh8apT1gi5l1zXoMWc9tyl69HS8l1gnCl6ZZU6TmezIWoin6omocjmrHy8sN4_OzBooAbc6PVDvOCsHUGBsTkNa4M2H3O7I2ktR1SMH7dYceUGInvgouo8KySiQxQ-lIY7FzVYA24pyqME5K0jMfYK-4Q66mBpcr2RczpKLay4LpDONZYVqwV_KrA' }
+        ]
+      };
+
+      function cloneDefault() { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return cloneDefault();
+      }
+
+      function saveState(s) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        } catch (e) {}
+      }
+
+      function formatINR(num) {
+        return '₹' + Number(num).toLocaleString('en-IN');
+      }
+
+      let state = loadState();
+      let editTarget = null;
+
+      function render() {
+        const soldCount = state.players.filter(p => p.status === 'SOLD').length;
+        const availCount = state.players.filter(p => p.status === 'AVAILABLE').length;
+
+        document.getElementById('nav-title').textContent = state.tournamentTitle;
+        document.getElementById('hero-title-display').textContent = state.tournamentTitle;
+        document.getElementById('hero-tagline-display').textContent = state.tournamentTagline;
+        document.getElementById('nav-status-text').textContent = state.status;
+        document.getElementById('hero-status-pill').textContent = 'STATUS: ' + state.status;
+        document.getElementById('metric-state').textContent = state.status;
+        document.getElementById('nav-sold-count').textContent = soldCount;
+        document.getElementById('metric-available').textContent = availCount;
+
+        document.getElementById('alpha-name-display').textContent = state.teams.alpha.name;
+        document.getElementById('alpha-captain-display').textContent = state.teams.alpha.captain;
+        document.getElementById('alpha-purse-display').textContent = formatINR(state.teams.alpha.purse);
+        document.getElementById('alpha-bought-display').textContent = state.teams.alpha.players.length + ' / 4';
+        document.getElementById('alpha-squad-display').textContent = (state.teams.alpha.players.length + 1) + ' / 5';
+
+        document.getElementById('bravo-name-display').textContent = state.teams.bravo.name;
+        document.getElementById('bravo-captain-display').textContent = state.teams.bravo.captain;
+        document.getElementById('bravo-purse-display').textContent = formatINR(state.teams.bravo.purse);
+        document.getElementById('bravo-bought-display').textContent = state.teams.bravo.players.length + ' / 4';
+        document.getElementById('bravo-squad-display').textContent = (state.teams.bravo.players.length + 1) + ' / 5';
+
+        const rookies = state.players.filter(p => p.tier === 3);
+        document.getElementById('tier3-names-preview').textContent = rookies.map(r => r.name).join(' • ');
+
+        const startLabel = document.getElementById('btn-start-label');
+        if (state.status === 'COMPLETED') {
+          startLabel.textContent = 'VIEW FINAL RESULTS';
+        } else if (state.status === 'AUCTION_ACTIVE' || state.status === 'PLAYER_SELECTED') {
+          startLabel.textContent = 'RESUME LIVE AUCTION';
+        } else if (soldCount > 0) {
+          startLabel.textContent = 'CONTINUE AUCTION';
+        } else {
+          startLabel.textContent = 'START AUCTION';
+        }
+
+        document.getElementById('icon-sound').textContent = state.soundMuted ? 'volume_off' : 'volume_up';
+      }
+
+      document.getElementById('btn-start-auction').addEventListener('click', function () {
+        if (state.status === 'COMPLETED') {
+          window.location.href = '../final-results/FinalResults.html';
+        } else if (state.status === 'AUCTION_ACTIVE' && state.activePlayerId) {
+          window.location.href = '../live-auction-arena/LiveAuctionArena.html';
+        } else {
+          window.location.href = '../random-selection/RandomSelection.html';
+        }
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', function () {
+        state.soundMuted = !state.soundMuted;
+        saveState(state);
+        render();
+      });
+
+      document.getElementById('btn-fullscreen').addEventListener('click', function () {
+        try {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+          else document.exitFullscreen();
+        } catch (e) {}
+      });
+
+      // Edit Modal
+      const editDialog = document.getElementById('dialog-edit');
+      function openEdit(target) {
+        editTarget = target;
+        const f1 = document.getElementById('input-field-1');
+        const f2 = document.getElementById('input-field-2');
+        const l1 = document.getElementById('label-field-1');
+        const l2 = document.getElementById('label-field-2');
+        const title = document.getElementById('dialog-edit-title');
+
+        if (target === 'tournament') {
+          title.textContent = 'Edit Tournament Info';
+          l1.textContent = 'Tournament Title';
+          l2.textContent = 'Tagline / Subtitle';
+          f1.value = state.tournamentTitle;
+          f2.value = state.tournamentTagline;
+        } else if (target === 'alpha') {
+          title.textContent = 'Edit Team Alpha';
+          l1.textContent = 'Team Name';
+          l2.textContent = 'Captain Name';
+          f1.value = state.teams.alpha.name;
+          f2.value = state.teams.alpha.captain;
+        } else if (target === 'bravo') {
+          title.textContent = 'Edit Team Bravo';
+          l1.textContent = 'Team Name';
+          l2.textContent = 'Captain Name';
+          f1.value = state.teams.bravo.name;
+          f2.value = state.teams.bravo.captain;
+        }
+        editDialog.showModal();
+      }
+
+      document.getElementById('btn-edit-tournament').addEventListener('click', () => openEdit('tournament'));
+      document.getElementById('btn-edit-alpha').addEventListener('click', () => openEdit('alpha'));
+      document.getElementById('btn-edit-bravo').addEventListener('click', () => openEdit('bravo'));
+      document.getElementById('btn-close-edit').addEventListener('click', () => editDialog.close());
+      document.getElementById('btn-cancel-edit').addEventListener('click', () => editDialog.close());
+
+      document.getElementById('form-edit').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const v1 = document.getElementById('input-field-1').value.trim();
+        const v2 = document.getElementById('input-field-2').value.trim();
+        if (!v1 || !v2) return;
+        if (editTarget === 'tournament') {
+          state.tournamentTitle = v1.toUpperCase();
+          state.tournamentTagline = v2.toUpperCase();
+        } else if (editTarget === 'alpha') {
+          state.teams.alpha.name = v1.toUpperCase();
+          state.teams.alpha.captain = v2;
+        } else if (editTarget === 'bravo') {
+          state.teams.bravo.name = v1.toUpperCase();
+          state.teams.bravo.captain = v2;
+        }
+        saveState(state);
+        render();
+        editDialog.close();
+      });
+
+      // Reset Modal
+      const resetDialog = document.getElementById('dialog-reset');
+      document.getElementById('btn-open-reset').addEventListener('click', () => resetDialog.showModal());
+      document.getElementById('btn-cancel-reset').addEventListener('click', () => resetDialog.close());
+      document.getElementById('btn-confirm-reset').addEventListener('click', function () {
+        state = cloneDefault();
+        saveState(state);
+        render();
+        resetDialog.close();
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

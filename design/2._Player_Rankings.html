@@ -1,0 +1,436 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGMI Auction League — Player Rankings</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ae2d40978cdb32d2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F05A28',
+        'on-primary': '#101010',
+        'primary-container': '#5E1700',
+        'on-primary-container': '#FFDBD0',
+        'secondary': '#D83B30',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#690003',
+        'on-secondary-container': '#FFDAD5',
+        'team-alpha': '#2E7CF6',
+        'on-team-alpha': '#181818',
+        'team-alpha-container': '#002E6B',
+        'on-team-alpha-container': '#D8E2FF',
+        'team-bravo': '#F05A28',
+        'on-team-bravo': '#101010',
+        'team-bravo-container': '#5E1700',
+        'on-team-bravo-container': '#FFDBD0',
+        'surface': '#101010',
+        'surface-secondary': '#181818',
+        'surface-card': '#202020',
+        'surface-elevated': '#2A2A2A',
+        'on-surface': '#FFFFFF',
+        'on-surface-muted': '#A0A0A0',
+        'outline': '#313030',
+        'outline-strong': '#474746',
+        'gold': '#E5B84B',
+        'on-gold': '#251A00',
+        'gold-container': '#3F2E00',
+        'on-gold-container': '#FFDF9B',
+        'silver': '#B8C0CC',
+        'on-silver': '#141C25',
+        'silver-container': '#29313A',
+        'on-silver-container': '#DBE3EF',
+        'bronze': '#B9784E',
+        'on-bronze': '#321300',
+        'bronze-container': '#512401',
+        'on-bronze-container': '#FFDBC8',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'error': '#DE3730',
+        'on-error': '#070707',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Extra Condensed"', 'sans-serif'],
+        'title': ['"Afacad Flux"', 'sans-serif'],
+        'body': ['"Afacad Flux"', 'sans-serif'],
+        'label': ['"Afacad Flux"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '64px', letterSpacing: '1px', fontWeight: '800' }],
+        'display-xl-mobile': ['32px', { lineHeight: '34px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg': ['48px', { lineHeight: '50px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '40px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '26px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'sold-stamp': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'sold-stamp': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sold-stamp': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;700;800&amp;family=Afacad+Flux:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface">
+
+    <!-- Broadcast Top Navigation -->
+    <header class="sticky top-0 z-40 bg-surface-secondary border-b border-outline-strong">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+        <a href="../tournament-home/TournamentHome.html" class="flex items-center gap-gutter-sm shrink-0">
+          <div class="w-9 h-9 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm uppercase">BL</div>
+          <div class="flex flex-col">
+            <span id="nav-title" class="font-headline text-headline-sm uppercase leading-none text-on-surface">BGMI AUCTION LEAGUE</span>
+            <span class="font-label text-label-sm uppercase text-on-surface-muted leading-none">Official Squad Draft</span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-gutter-xs">
+          <a href="../tournament-home/TournamentHome.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Home</a>
+          <a href="../player-rankings/PlayerRankings.html" class="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase tracking-wider">Rankings</a>
+          <a href="../random-selection/RandomSelection.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Selection</a>
+          <a href="../live-auction-arena/LiveAuctionArena.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Live Arena</a>
+          <a href="../team-rosters/TeamRosters.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Rosters</a>
+          <a href="../final-results/FinalResults.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-card font-label text-label-sm uppercase tracking-wider transition-colors duration-state-change">Results</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline-strong text-on-surface font-label text-label-sm uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-primary"></span>
+            <span id="nav-status-text">READY</span>
+          </span>
+          <span class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-surface-card border border-outline text-on-surface font-mono text-mono-sm tabular-nums">
+            <span id="nav-sold-count">0</span>/8 SOLD
+          </span>
+          <button id="btn-sound-toggle" type="button" aria-label="Toggle sound" class="inline-flex items-center justify-center w-9 h-9 bg-surface-card text-on-surface rounded-sm border border-outline-strong hover:border-primary transition-colors duration-state-change">
+            <span id="icon-sound" class="material-symbols-outlined text-title-md">volume_up</span>
+          </button>
+        </div>
+      </div>
+
+      <nav aria-label="Mobile" class="lg:hidden flex items-center gap-gutter-xs overflow-x-auto px-gutter-md py-gutter-sm border-t border-outline bg-surface">
+        <a href="../tournament-home/TournamentHome.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Home</a>
+        <a href="../player-rankings/PlayerRankings.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">Rankings</a>
+        <a href="../random-selection/RandomSelection.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Selection</a>
+        <a href="../live-auction-arena/LiveAuctionArena.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Live Arena</a>
+        <a href="../team-rosters/TeamRosters.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Rosters</a>
+        <a href="../final-results/FinalResults.html" class="shrink-0 px-gutter-sm py-gutter-xs rounded-sm bg-surface-card text-on-surface-muted font-label text-label-sm uppercase">Results</a>
+      </nav>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-xl flex flex-col gap-gutter-lg">
+      <!-- Page Header -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md border-b border-outline-strong pb-gutter-md">
+        <div>
+          <span class="font-label text-label-sm uppercase tracking-widest text-primary">Official Draft Pool</span>
+          <h1 class="font-headline text-display-lg-mobile md:text-display-lg uppercase text-on-surface">Player Rankings</h1>
+          <p class="font-body text-body-md text-on-surface-muted mt-gutter-xs">All 8 auctionable players ranked by tier. Rookie (Tier 3) names can be edited before the auction begins.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <div class="flex items-center border border-outline-strong rounded-sm bg-surface-secondary p-gutter-xs gap-gutter-xs">
+            <button data-filter="ALL" class="filter-btn px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">All (8)</button>
+            <button data-filter="1" class="filter-btn px-gutter-sm py-gutter-xs rounded-sm text-on-surface-muted hover:text-on-surface font-label text-label-sm uppercase">Tier 1</button>
+            <button data-filter="2" class="filter-btn px-gutter-sm py-gutter-xs rounded-sm text-on-surface-muted hover:text-on-surface font-label text-label-sm uppercase">Tier 2</button>
+            <button data-filter="3" class="filter-btn px-gutter-sm py-gutter-xs rounded-sm text-on-surface-muted hover:text-on-surface font-label text-label-sm uppercase">Tier 3</button>
+          </div>
+          <a href="../random-selection/RandomSelection.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-sm uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container">
+            <span class="material-symbols-outlined text-body-lg">casino</span>
+            <span>Selection Wheel</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- KRAFTON-Inspired Leaderboard Table -->
+      <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full border border-outline-strong bg-surface-secondary rounded-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[760px]">
+          <thead class="bg-surface-card border-b border-outline-strong">
+            <tr>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted">Rank</th>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted">Player</th>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted">Tier</th>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted text-right">Base Price</th>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted">Status</th>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted">Winning Team</th>
+              <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-sm uppercase text-on-surface-muted text-right">Final Price</th>
+            </tr>
+          </thead>
+          <tbody id="rankings-tbody" class="divide-y divide-outline">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Card Grid View for Player Profiles -->
+      <section>
+        <div class="flex items-center justify-between mb-gutter-md">
+          <h2 class="font-headline text-headline-md uppercase text-on-surface">Player Cards</h2>
+          <span id="edit-lock-note" class="font-label text-label-sm uppercase text-on-surface-muted">Tier 3 names editable before auction starts</span>
+        </div>
+        <div id="player-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Edit Rookie Name Dialog -->
+    <dialog id="dialog-edit-player" class="bg-surface-card text-on-surface border border-outline-strong rounded-sm p-gutter-lg max-w-md w-full backdrop:bg-surface/80">
+      <header class="border-b border-outline pb-gutter-sm mb-gutter-md flex items-center justify-between">
+        <h2 class="font-headline text-headline-md uppercase text-on-surface">Edit Tier 3 Player</h2>
+        <button id="btn-close-player" type="button" aria-label="Close" class="text-on-surface-muted hover:text-on-surface">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <form id="form-edit-player" class="flex flex-col gap-gutter-md">
+        <div>
+          <label for="input-player-name" class="block font-label text-label-sm uppercase text-on-surface-muted mb-gutter-xs">Player In-Game Name</label>
+          <input id="input-player-name" type="text" required maxlength="24" class="w-full bg-surface border border-outline-strong rounded-sm px-gutter-md py-gutter-sm text-on-surface font-body text-body-md focus:border-primary focus:ring-0">
+        </div>
+        <footer class="flex items-center justify-end gap-gutter-sm">
+          <button id="btn-cancel-player" type="button" class="px-gutter-md py-gutter-sm bg-surface-elevated text-on-surface border border-outline-strong rounded-sm font-label text-label-lg uppercase">Cancel</button>
+          <button type="submit" class="px-gutter-md py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-lg uppercase">Save Name</button>
+        </footer>
+      </form>
+    </dialog>
+  </div>
+
+  <script data-stitch-original-script="53978a3c0b181b41===../../images/player_ankur.jpg|||1b53d00f3211064c===../../images/player_sreekar.jpg|||cc1199c26fe11a4e===../../images/player_sai.jpg|||f0f785a14497bd08===../../images/player_harsh.jpg|||987473b73d420338===../../images/player_vansh.jpg|||0611d3f8c330b3cb===../../images/player_manish.jpg|||78dd4e5109d8c464===../../images/player_rookie_1.jpg|||e192c849a08e29d6===../../images/player_rookie_2.jpg">
+    (function () {
+      const STORAGE_KEY = 'bgmi_auction_league_v1';
+      const DEFAULT_STATE = {
+        tournamentTitle: 'BGMI AUCTION LEAGUE',
+        tournamentTagline: 'BUILD YOUR SQUAD. OWN THE BATTLEGROUND.',
+        status: 'READY',
+        soundMuted: false,
+        activePlayerId: null,
+        currentBid: 0,
+        highestBidder: null,
+        bidHistory: [],
+        eventLog: [],
+        lastSoldRecord: null,
+        teams: {
+          alpha: { id: 'alpha', name: 'TEAM ALPHA', captain: 'Captain Alpha', purse: 10000000, spent: 0, players: [] },
+          bravo: { id: 'bravo', name: 'TEAM BRAVO', captain: 'Captain Bravo', purse: 10000000, spent: 0, players: [] }
+        },
+        players: [
+          { id: 'p1', name: 'Ankur', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrB616hniH1P79O6bUBrRb2pCkaUra31nCA-oNql9n30mzUfdkJiwLK6tshIBDzfDtkwKTHGK43fZo4pi3CRf1Fd-IgJat0-WdQl73NqyIVXM7Jx1E2RmH0BCLq0_viKhJ9Yqs6vLcHwWYHy0fbFoXSmuBc74yypO6z55beBg1-g-Z5HrnGOq3cnIrezJkufYg3srhJHr6BTbjAgcZWrmQiGqM7fHEKgXcT6eiifgYR2DGywkvh2' },
+          { id: 'p2', name: 'Sreekar', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrCV7XE6IPvD5gNUVZMDjKdcrSDrUbmaidExx3fTPmPe0n8LOl7GGMhmM-bOq6hrcFQ3ZjY1f2YJut1c0CJMou6jrSJEmout9u-oSrz2tRvR9uL90tmeWjo8-R2XAeto0ox-CVFjKay8GzWlMJUTZ_SSbFeW-sBO4prqYc4iARrd7d4e1cBiMq2RFK8RNvdr01yo-fyzS6yo3sVZBZPW6UKJs1Cwa6DUtEycPyzOL0hcdaAySWdQMao' },
+          { id: 'p3', name: 'Sai', tier: 1, tierLabel: 'ELITE', basePrice: 1500000, increment: 200000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDfpd6zslO5w7Jowp9KU28LvCTgD_ahysIeUGNsCDQyB2bb6cl4BRNfgv6CDyDEgquQeahKoZtQgMlTPz8CHcjvgF2JiINZfcSg_kVrOG5PFbTobuLv3fjGWWbxpxoU6xWh5Rd2FjKW69gXB7hV98JowO0wT0CPnZ7AcZsKmhxppOfDDaHbTrefT11R3pc_XYY508ReGLhGyi5n507_cDzPbSDoT4H33G9lzfkdZTRJhXa-iA' },
+          { id: 'p4', name: 'Harsh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAlc8ktaTQ3xLI0szJizKpqx7u452SN7aHitM30fkS3uSlX9lQvR7j0GkPzZBzbsJQIiJx9TTT9RlJsO4iSzd_j9xg9Q0HhOf9ReESD9Pv_x229eJNYMSI6F8mJwymv-YCcNK2FF6eyCLGlHr_pSGFTncGE6CSOPTXBWrOIXwT_nzN7rtXmSDqG8BVtPdMGPjBRfdmBF2R-sjz1GeezCmbm8iBj-PyYFTxtOYtoqAHtjxi89bgF' },
+          { id: 'p5', name: 'Vansh', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrDoqMyems1iMr6niNktW5ZdRQKJ8y9Yu_pW8gYYJwTVeDS3uYo6RkKw2eJHpRIcM6BZK67WxbgSF-gjAFL6joAVaC4ciX94O2WuhcEwwFvnTI-yKInB8CrbDl17DURxoKd9OAmqdPtVArj9FjvTSoT0suA5L6mBq6JauEpQz1Cdej-iH5DqZAnfRCrsc3b2c5ly-7-8RCVisreLyROBWh-vAvknsBUVYpWORTMqAyiTuPlv9AQc' },
+          { id: 'p6', name: 'Manish', tier: 2, tierLabel: 'PRO', basePrice: 1000000, increment: 100000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrAbDlg7gSLDbgA0lTEBKBUyBHaHY97XfRQFuekjs7XwQn0-nxCD_M6sX6BMiCUNv7V_CNwuHx4eCW6Wr1iJabGTN5DmP0qRxuYGnfS_WfkJbzF6_FoS2QCPPF15K_WNLX1jlfn1zGwu0Ye1bitIc2nBEyGBiNJp558OP2DFbDEvXPR4RFA1vZVq8hlofZPUz3zXuhr6lLG1RPEK5_BsBivQZhCkjHDHPiLuRELsILjRxa35f94Kpg' },
+          { id: 'p7', name: 'Rohan', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, increment: 50000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrBjMMGauqVfcLlLl9XIkwwlArlc2x-PnG64_Yu9chibUYsbGTcU8Ja0YJ9dfY_oZs7epdjbxOtGo6eWbzPbgKROtJyMgpvMXtHoXJUDE2oufkQuLUbpMJ-iMdbX0DbmxpN9Flbrk30k57352bFYvouKQf9m2fQD3MxVG3PdyZMkcgFl6exmcUBc6Wk5fRqzctR3p40XslzFNbOhYm6jVSc39c7gImQ2nIxj8FSwFbc0kWDRfnZVEpV_OA' },
+          { id: 'p8', name: 'Kabir', tier: 3, tierLabel: 'ROOKIE', basePrice: 500000, increment: 50000, status: 'AVAILABLE', soldTo: null, soldPrice: null, avatar: 'https://lh3.googleusercontent.com/aida/ALJJyrD2N5VqLxfzO9GC81yEFyQA9PWSjR4TM3nWZRRWV2jZgfFPSfipohMpCgH858cKTnh8apT1gi5l1zXoMWc9tyl69HS8l1gnCl6ZZU6TmezIWoin6omocjmrHy8sN4_OzBooAbc6PVDvOCsHUGBsTkNa4M2H3O7I2ktR1SMH7dYceUGInvgouo8KySiQxQ-lIY7FzVYA24pyqME5K0jMfYK-4Q66mBpcr2RczpKLay4LpDONZYVqwV_KrA' }
+        ]
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      function saveState(s) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+      }
+
+      function formatINR(num) { return '₹' + Number(num).toLocaleString('en-IN'); }
+
+      let state = loadState();
+      let currentFilter = 'ALL';
+      let editingPlayerId = null;
+
+      function tierBadgeHtml(tier) {
+        if (tier === 1) return '<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-gold-container text-on-gold-container border border-gold font-label text-label-sm uppercase">Tier 1 — Elite</span>';
+        if (tier === 2) return '<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-silver-container text-on-silver-container border border-silver font-label text-label-sm uppercase">Tier 2 — Pro</span>';
+        return '<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-bronze-container text-on-bronze-container border border-bronze font-label text-label-sm uppercase">Tier 3 — Rookie</span>';
+      }
+
+      function statusBadgeHtml(status) {
+        if (status === 'SOLD') return '<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-success text-on-success font-label text-label-sm uppercase">SOLD</span>';
+        if (status === 'ACTIVE') return '<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">ACTIVE</span>';
+        return '<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-surface-elevated border border-outline-strong text-on-surface font-label text-label-sm uppercase">AVAILABLE</span>';
+      }
+
+      function canEditRookies() {
+        return state.players.every(p => p.status === 'AVAILABLE') && state.status !== 'COMPLETED';
+      }
+
+      function render() {
+        const soldCount = state.players.filter(p => p.status === 'SOLD').length;
+        document.getElementById('nav-title').textContent = state.tournamentTitle;
+        document.getElementById('nav-status-text').textContent = state.status;
+        document.getElementById('nav-sold-count').textContent = soldCount;
+        document.getElementById('icon-sound').textContent = state.soundMuted ? 'volume_off' : 'volume_up';
+
+        const editable = canEditRookies();
+        document.getElementById('edit-lock-note').textContent = editable
+          ? 'Tier 3 names editable before auction starts'
+          : 'Auction in progress — player names locked';
+
+        const filtered = state.players.filter(p => currentFilter === 'ALL' || String(p.tier) === currentFilter);
+
+        const tbody = document.getElementById('rankings-tbody');
+        tbody.innerHTML = filtered.map((p, idx) => {
+          const rankNum = String(state.players.indexOf(p) + 1).padStart(2, '0');
+          const teamName = p.soldTo ? state.teams[p.soldTo].name : '—';
+          const teamColorClass = p.soldTo === 'alpha' ? 'text-team-alpha' : (p.soldTo === 'bravo' ? 'text-team-bravo' : 'text-on-surface-muted');
+          const finalPrice = p.soldPrice ? formatINR(p.soldPrice) : '—';
+          const editBtn = (p.tier === 3 && editable)
+            ? `<button data-edit-id="${p.id}" type="button" class="ml-gutter-sm px-gutter-xs py-gutter-xs bg-surface-elevated border border-outline-strong rounded-sm text-on-surface-muted hover:text-on-surface hover:border-primary font-label text-label-sm uppercase">Edit</button>`
+            : '';
+
+          return `
+            <tr class="hover:bg-surface-card transition-colors duration-state-change">
+              <td class="px-gutter-md py-gutter-md font-mono text-mono-md text-on-surface-muted tabular-nums">${rankNum}</td>
+              <td class="px-gutter-md py-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <img src="${p.avatar}" alt="${p.name}" class="w-10 h-10 rounded-sm object-cover border border-outline-strong">
+                  <span class="font-headline text-headline-sm uppercase text-on-surface">${p.name}</span>
+                  ${editBtn}
+                </div>
+              </td>
+              <td class="px-gutter-md py-gutter-md">${tierBadgeHtml(p.tier)}</td>
+              <td class="px-gutter-md py-gutter-md text-right font-mono text-mono-md text-on-surface tabular-nums">${formatINR(p.basePrice)}</td>
+              <td class="px-gutter-md py-gutter-md">${statusBadgeHtml(p.status)}</td>
+              <td class="px-gutter-md py-gutter-md font-headline text-headline-sm uppercase ${teamColorClass}">${teamName}</td>
+              <td class="px-gutter-md py-gutter-md text-right font-mono text-mono-md text-on-surface tabular-nums">${finalPrice}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const grid = document.getElementById('player-cards-grid');
+        grid.innerHTML = filtered.map(p => {
+          const borderTier = p.tier === 1 ? 'border-gold' : (p.tier === 2 ? 'border-silver' : 'border-bronze');
+          const teamName = p.soldTo ? state.teams[p.soldTo].name : 'Unsold / In Pool';
+          const editCardBtn = (p.tier === 3 && editable)
+            ? `<button data-edit-id="${p.id}" type="button" class="px-gutter-sm py-gutter-xs bg-surface-elevated border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface-muted hover:text-on-surface hover:border-primary">Rename</button>`
+            : '';
+
+          return `
+            <article class="bg-surface-card border ${borderTier} rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                ${tierBadgeHtml(p.tier)}
+                ${statusBadgeHtml(p.status)}
+              </div>
+              <div class="flex items-center gap-gutter-md">
+                <img src="${p.avatar}" alt="${p.name}" class="w-16 h-16 rounded-sm object-cover border border-outline-strong shrink-0">
+                <div class="min-w-0">
+                  <h3 class="font-headline text-headline-md uppercase text-on-surface truncate">${p.name}</h3>
+                  <p class="font-mono text-mono-sm text-on-surface-muted tabular-nums">Base: ${formatINR(p.basePrice)}</p>
+                </div>
+              </div>
+              <div class="pt-gutter-sm border-t border-outline flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col">
+                  <span class="font-label text-label-sm uppercase text-on-surface-muted">${p.soldTo ? 'Won By' : 'Status'}</span>
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums">${p.soldPrice ? teamName + ' • ' + formatINR(p.soldPrice) : teamName}</span>
+                </div>
+                ${editCardBtn}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        document.querySelectorAll('[data-edit-id]').forEach(btn => {
+          btn.addEventListener('click', function () {
+            editingPlayerId = this.getAttribute('data-edit-id');
+            const player = state.players.find(pl => pl.id === editingPlayerId);
+            if (!player) return;
+            document.getElementById('input-player-name').value = player.name;
+            document.getElementById('dialog-edit-player').showModal();
+          });
+        });
+      }
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          currentFilter = this.getAttribute('data-filter');
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            b.classList.remove('bg-primary', 'text-on-primary');
+            b.classList.add('text-on-surface-muted');
+          });
+          this.classList.add('bg-primary', 'text-on-primary');
+          this.classList.remove('text-on-surface-muted');
+          render();
+        });
+      });
+
+      const playerDialog = document.getElementById('dialog-edit-player');
+      document.getElementById('btn-close-player').addEventListener('click', () => playerDialog.close());
+      document.getElementById('btn-cancel-player').addEventListener('click', () => playerDialog.close());
+      document.getElementById('form-edit-player').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const val = document.getElementById('input-player-name').value.trim();
+        if (!val || !editingPlayerId) return;
+        const p = state.players.find(pl => pl.id === editingPlayerId);
+        if (p && p.tier === 3 && canEditRookies()) {
+          p.name = val;
+          saveState(state);
+          render();
+        }
+        playerDialog.close();
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', function () {
+        state.soundMuted = !state.soundMuted;
+        saveState(state);
+        render();
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>
