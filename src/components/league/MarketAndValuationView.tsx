@@ -142,23 +142,34 @@ export function MarketAndValuationView({
         }
       />
 
-      {/* Zone 1: Active 4-Factor Weights Ticker */}
+      {/* Zone 1: Active 4-Factor Relative Formula & Weights Ticker */}
       <div className="broadcast-panel flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-2 text-on-surface-muted">
-          <span className="font-bold uppercase text-on-surface">ACTIVE ENGINE WEIGHTS:</span>
+          <span className="font-bold uppercase text-on-surface">RELATIVE ENGINE (v2):</span>
+          <span className="text-gold">
+            Median Benchmark:{' '}
+            <strong>
+              {valuationsForTour.find((v) => v.status === 'APPROVED')?.breakdown.tournamentMedianScore ??
+                'N/A'}
+            </strong>
+          </span>
+          <span>•</span>
           <span>Kills {snapshot.rules.elimWeight}%</span>
           <span>•</span>
-          <span>Prior Records {snapshot.rules.priorRecordWeight}%</span>
+          <span>Prior {snapshot.rules.priorRecordWeight}%</span>
           <span>•</span>
-          <span>Match MVPs {snapshot.rules.matchMvpWeight}%</span>
+          <span>Match MVP {snapshot.rules.matchMvpWeight}%</span>
           <span>•</span>
           <span>
             Overall MVP {snapshot.rules.overallMvpWeight}% (
             {tournament?.overallMvpPlayerId
               ? `Awarded: ${snapshot.players.find((p) => p.id === tournament.overallMvpPlayerId)?.name ?? 'Declared'}`
-              : 'Excluded until declared → Remaining normalized to 100%'}
+              : 'Excluded → Normalized to 100%'}
             )
           </span>
+        </div>
+        <div className="text-[10px] text-on-surface-muted">
+          Formula: <strong className="text-on-surface">Anchor × 2^((Score − Median) / 100)</strong>
         </div>
       </div>
 
@@ -721,10 +732,19 @@ export function MarketAndValuationView({
                             </div>
                           </td>
                           <td className="px-2 py-2 font-bold text-on-surface">
-                            {v.breakdown.performanceScore}/100
+                            <div>{v.breakdown.performanceScore}/100</div>
+                            {v.breakdown.tournamentMedianScore !== undefined && (
+                              <div className="text-[10px] font-normal text-on-surface-muted">
+                                Med {v.breakdown.tournamentMedianScore}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-2 font-body text-xs text-on-surface-muted">
-                            {v.reason}
+                            <div>{v.reason}</div>
+                            <div className="mt-0.5 font-mono text-[10px] text-on-surface-muted/75">
+                              {v.formulaVersion ?? v.breakdown.formulaVersion ?? 'relative'} •{' '}
+                              {v.triggerEvent ?? v.matchId ?? v.tournamentId}
+                            </div>
                           </td>
                         </tr>
                       );

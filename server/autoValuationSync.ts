@@ -4,6 +4,7 @@ import { getLeagueSnapshot } from './db';
 import {
   calculatePostMatchValuationProposals,
   resolveTournamentValuationAnchors,
+  VALUATION_FORMULA_VERSION,
 } from './valuationEngine';
 
 function makeValId(prefix: string): string {
@@ -11,15 +12,9 @@ function makeValId(prefix: string): string {
 }
 
 /**
- * Automatically computes and immediately publishes updated 4-factor BGMI player performance
- * scores and market valuations from completed, published matches in a tournament.
- *
- * Reliability guarantees:
- * - Zero approval queue: updates players.current_base_price_inr immediately.
- * - Never overwrites historical auction purchase prices or deletes prior valuation rows.
- * - Uses ONLY verified eliminations, prior performance/tournament records, Match MVPs,
- *   and (once officially declared) Overall Tournament MVP.
- * - Anchor-safe & idempotent on match edits or repeated recalculations.
+ * Automatically computes and immediately publishes updated 4-factor relative BGMI player
+ * market valuations (`Anchor * 2^((Score - TournamentMedian) / 100)`) across ALL eligible
+ * players in the active tournament whenever a completed match is saved or corrected.
  */
 export function syncAutoPublishedValuations(
   db: DatabaseSync,
@@ -30,6 +25,7 @@ export function syncAutoPublishedValuations(
     actorUserId: string;
     actorName: string;
     now?: string;
+    triggerEvent?: string;
   }
 ): { updatedCount: number; supersededCount: number; unchangedCount: number } {
   const now = params.now ?? new Date().toISOString();
@@ -45,21 +41,10 @@ export function syncAutoPublishedValuations(
   }
 
   const targetMatchId = params.matchId ?? completed[completed.length - 1].id;
-  const targetMatch = completed.find((m) => m.id === targetMatchId);
+  const triggerEvent =
+    params.triggerEvent ?? (params.sourceType === 'AUTO_RECALC' ? `RECALC:${targetMatchId}` : targetMatchId);
 
-  // If recalculating a match-triggered update, identify affected players strictly via eliminations/MVPs
-  const affectedSet =
-    targetMatch && params.sourceType === 'AUTO_MATCH'
-      ? new Set([
-          ...targetMatch.performances
-            .filter((p) => p.eliminations !== null)
-            .map((p) => p.playerId),
-          ...targetMatch.mvpPlayerIds,
-        ])
-      : null;
-
-  // Always anchor valuation calculations from this tournament's immutable winning auction purchase price
-  // (or explicit opening/initial base price for captains & non-auctioned players). Never compound prior adjustments.
+  // Immutable valuation anchor per player in this tournament (winning bid for drafted, base for captains)
   const anchorPriceByPlayer = resolveTournamentValuationAnchors({
     players: snap.players,
     tournamentId: params.tournamentId,
@@ -67,46 +52,32 @@ export function syncAutoPublishedValuations(
     auctionLots: snap.auctionLots,
   });
 
-  const activeEntryForMatchByPlayer = new Map<
+  // Track each player's latest active APPROVED auto-valuation row in this tournament
+  const activeEntryByPlayer = new Map<
     string,
     {
       id: string;
+      match_id: string | null;
       old_base_price_inr: number;
       final_base_price_inr: number | null;
       performance_index: number;
       source_type: string;
+      breakdown_json: string;
     }
   >();
 
-  if (params.sourceType === 'AUTO_MATCH') {
-    const existingMatchRows = db
-      .prepare(
-        `SELECT id, player_id, old_base_price_inr, final_base_price_inr, performance_index, source_type
-         FROM player_valuation_history
-         WHERE tournament_id = ? AND match_id = ? AND status = 'APPROVED'
-         ORDER BY created_at DESC`
-      )
-      .all(params.tournamentId, targetMatchId) as any[];
+  const latestActiveRows = db
+    .prepare(
+      `SELECT id, player_id, match_id, old_base_price_inr, final_base_price_inr, performance_index, source_type, breakdown_json
+       FROM player_valuation_history
+       WHERE tournament_id = ? AND status = 'APPROVED'
+       ORDER BY created_at DESC`
+    )
+    .all(params.tournamentId) as any[];
 
-    for (const row of existingMatchRows) {
-      if (!activeEntryForMatchByPlayer.has(row.player_id)) {
-        activeEntryForMatchByPlayer.set(row.player_id, row);
-      }
-    }
-  } else {
-    const latestActiveRows = db
-      .prepare(
-        `SELECT id, player_id, old_base_price_inr, final_base_price_inr, performance_index, source_type
-         FROM player_valuation_history
-         WHERE tournament_id = ? AND status = 'APPROVED'
-         ORDER BY created_at DESC`
-      )
-      .all(params.tournamentId) as any[];
-
-    for (const row of latestActiveRows) {
-      if (!activeEntryForMatchByPlayer.has(row.player_id)) {
-        activeEntryForMatchByPlayer.set(row.player_id, row);
-      }
+  for (const row of latestActiveRows) {
+    if (!activeEntryByPlayer.has(row.player_id)) {
+      activeEntryByPlayer.set(row.player_id, row);
     }
   }
 
@@ -121,6 +92,7 @@ export function syncAutoPublishedValuations(
       allCompletedMatches: snap.matches,
       rosters: snap.rosters,
       auctionLots: snap.auctionLots,
+      triggerEvent,
     }
   );
 
@@ -145,26 +117,30 @@ export function syncAutoPublishedValuations(
   let supersededCount = 0;
   let unchangedCount = 0;
 
+  // Recalculate EVERY eligible player across the tournament when pool median or performance changes
   for (const prop of proposals) {
-    if (affectedSet && !affectedSet.has(prop.playerId)) {
-      continue;
-    }
-
-    const activePrev = activeEntryForMatchByPlayer.get(prop.playerId);
+    const activePrev = activeEntryByPlayer.get(prop.playerId);
     if (activePrev) {
+      let prevParsed: any = {};
+      try {
+        prevParsed = JSON.parse(activePrev.breakdown_json || '{}');
+      } catch {
+        prevParsed = {};
+      }
       const sameAnchor = activePrev.old_base_price_inr === prop.oldBasePriceInr;
       const samePrice = activePrev.final_base_price_inr === prop.suggestedBasePriceInr;
-      const sameIdx = Math.abs(activePrev.performance_index - prop.performanceIndex) < 0.001;
-      if (sameAnchor && samePrice && sameIdx) {
+      const sameScore =
+        Math.abs((prevParsed.performanceScore ?? prop.performanceScore - 999) - prop.performanceScore) < 0.05;
+      const sameMedian =
+        Math.abs((prevParsed.tournamentMedianScore ?? -1) - prop.tournamentMedianScore) < 0.05;
+      const sameFormula = prevParsed.formulaVersion === VALUATION_FORMULA_VERSION;
+
+      if (sameAnchor && samePrice && sameScore && sameMedian && sameFormula) {
         unchangedCount++;
         continue;
       }
-      // Preserve historical record immutably by marking old active entry SUPERSEDED before inserting replacement
-      if (
-        params.sourceType === 'AUTO_MATCH' ||
-        activePrev.source_type === 'AUTO_RECALC' ||
-        activePrev.source_type === 'AUTO_MATCH'
-      ) {
+
+      if (activePrev.source_type === 'AUTO_RECALC' || activePrev.source_type === 'AUTO_MATCH') {
         supersedeStmt.run(activePrev.id);
         supersededCount++;
       }
@@ -174,7 +150,7 @@ export function syncAutoPublishedValuations(
 
     const effectiveReason =
       activePrev && params.sourceType === 'AUTO_MATCH'
-        ? `Match correction recalculation • ${prop.reason}`
+        ? `Match recalculation (${VALUATION_FORMULA_VERSION}) • ${prop.reason}`
         : prop.reason;
 
     insVal.run(
@@ -208,8 +184,8 @@ export function syncAutoPublishedValuations(
       params.actorUserId,
       params.actorName,
       params.tournamentId,
-      `Auto-published 4-factor market valuations for ${updatedCount} player(s) (${supersededCount} superseded, ${unchangedCount} unchanged)`,
-      `${params.sourceType} triggered by ${targetMatchId}`,
+      `Auto-published ${VALUATION_FORMULA_VERSION} market valuations for ${updatedCount} player(s) (${supersededCount} superseded, ${unchangedCount} unchanged)`,
+      `${params.sourceType} triggered by ${triggerEvent}`,
       now
     );
   }

@@ -27,13 +27,18 @@ import type {
 import { hashPassword } from './auth';
 import { syncAutoPublishedValuations } from './autoValuationSync';
 import {
+  applySeason1Match3Result,
+  applySeason1Match4Result,
+  applySreekarMatch3And4Mvps,
+} from './matchImport';
+import {
   calculatePostMatchValuationProposals,
   computeNormalizedMatchRatings,
   resolveTournamentValuationAnchors,
 } from './valuationEngine';
 
 const CR = 10_000_000; // ₹1 Crore = 10,000,000 INR
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 12;
 
 const SEASON1_SCREENSHOT_ALLOCATIONS = [
   { id: 'player_ankur', team: 'intrepid', base: 25 * CR, price: 44 * CR, method: 'NORMAL_SOLD' },
@@ -774,6 +779,89 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
         });
       },
     },
+    {
+      version: 9,
+      name: 'apply_relative_exponential_valuation_model_v2',
+      up: () => {
+        const s1Completed = db
+          .prepare(`SELECT COUNT(*) AS cnt FROM matches WHERE tournament_id = 'tour_spl_s1' AND status = 'COMPLETED' AND published = 1`)
+          .get() as { cnt: number };
+        if (s1Completed.cnt === 0) return;
+
+        // Mark earlier fixed-cap valuations SUPERSEDED without removing audit history
+        db.prepare(
+          `UPDATE player_valuation_history
+           SET status = 'SUPERSEDED'
+           WHERE tournament_id = 'tour_spl_s1' AND status = 'APPROVED' AND source_type != 'MANUAL_OVERRIDE'`
+        ).run();
+
+        // Reset players without manual override back to fixed anchor prior to clean relative recomputation
+        syncAutoPublishedValuations(db, {
+          tournamentId: 'tour_spl_s1',
+          matchId: 'match_s1_2',
+          sourceType: 'AUTO_MATCH',
+          actorUserId: 'system',
+          actorName: 'Relative Exponential Model (v9)',
+          triggerEvent: 'MIGRATION_V9_RELATIVE_EXP2',
+        });
+      },
+    },
+    {
+      version: 10,
+      name: 'record_season1_match3_official_result',
+      up: () => {
+        const match3 = db
+          .prepare(`SELECT id, status FROM matches WHERE id = 'match_s1_3' AND tournament_id = 'tour_spl_s1'`)
+          .get() as { id: string; status: string } | undefined;
+        if (!match3) return;
+        const perfCount = (
+          db
+            .prepare(`SELECT COUNT(*) AS cnt FROM match_player_performances WHERE match_id = 'match_s1_3'`)
+            .get() as { cnt: number }
+        ).cnt;
+        if (match3.status === 'COMPLETED' && perfCount === 10) return;
+
+        applySeason1Match3Result(db, {
+          actorUserId: 'system',
+          actorName: 'Match 3 Official Result Import (v10)',
+          triggerEvent: 'MIGRATION_V10_MATCH_3_COMPLETED',
+          syncValuations: true,
+        });
+      },
+    },
+    {
+      version: 11,
+      name: 'record_season1_match4_official_result',
+      up: () => {
+        const match4 = db
+          .prepare(`SELECT id, status FROM matches WHERE id = 'match_s1_4' AND tournament_id = 'tour_spl_s1'`)
+          .get() as { id: string; status: string } | undefined;
+        if (!match4) return;
+        const perfCount = (
+          db
+            .prepare(`SELECT COUNT(*) AS cnt FROM match_player_performances WHERE match_id = 'match_s1_4'`)
+            .get() as { cnt: number }
+        ).cnt;
+        if (match4.status === 'COMPLETED' && perfCount === 10) return;
+
+        applySeason1Match4Result(db, {
+          actorUserId: 'system',
+          actorName: 'Match 4 Official Result Import (v11)',
+          triggerEvent: 'MIGRATION_V11_MATCH_4_COMPLETED',
+          syncValuations: true,
+        });
+      },
+    },
+    {
+      version: 12,
+      name: 'record_sreekar_match3_and_match4_mvps',
+      up: () => {
+        applySreekarMatch3And4Mvps(db, {
+          actorUserId: 'system',
+          actorName: 'Season 1 MVP Correction (v12)',
+        });
+      },
+    },
   ];
 
   const applied = new Set(getAppliedMigrations(db).map((m) => m.version));
@@ -1025,6 +1113,22 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       insertMatch.run(`match_s1_${n}`, tourId, n, day, `Day ${day}`, 'UPCOMING', 1, 'ace', 'intrepid', null, '', '[]');
     }
 
+    // Apply verified Match 3 & Match 4 results (Team Ace 3–1 series lead; 10 screenshot records each via IGN match)
+    applySeason1Match3Result(db, {
+      actorUserId: 'system',
+      actorName: 'Season 1 Seed (Match 3)',
+      now: '2026-12-15T12:00:00.000Z',
+      triggerEvent: 'SEED_POST_MATCH_3',
+      syncValuations: false,
+    });
+    applySeason1Match4Result(db, {
+      actorUserId: 'system',
+      actorName: 'Season 1 Seed (Match 4)',
+      now: '2026-12-15T18:30:00.000Z',
+      triggerEvent: 'SEED_POST_MATCH_4',
+      syncValuations: false,
+    });
+
     // 9. Automatically compute & publish Season 1 initial market valuations anchored to winning auction purchase prices
     const snap = getLeagueSnapshot(db, true);
     const completedS1 = snap.matches.filter((m) => m.tournamentId === tourId && m.status === 'COMPLETED');
@@ -1040,6 +1144,7 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       allCompletedMatches: snap.matches,
       rosters: snap.rosters,
       auctionLots: snap.auctionLots,
+      triggerEvent: 'SEED_POST_MATCH_4',
     });
     const insertVal = db.prepare(
       `INSERT INTO player_valuation_history (id, player_id, tournament_id, match_id, old_base_price_inr, suggested_base_price_inr, final_base_price_inr, change_pct, performance_index, trend_direction, source_type, breakdown_json, status, reason, reviewed_by, created_at, reviewed_at)
@@ -1051,7 +1156,7 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
         `val_s1_init_${prop.playerId}`,
         prop.playerId,
         tourId,
-        'match_s1_2',
+        'match_s1_4',
         prop.oldBasePriceInr,
         prop.suggestedBasePriceInr,
         prop.suggestedBasePriceInr,
@@ -1278,6 +1383,11 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
       tournamentId: r.tournament_id,
       matchId: r.match_id,
       oldBasePriceInr: r.old_base_price_inr,
+      valuationAnchorInr: parsedBreakdown.valuationAnchorInr ?? r.old_base_price_inr,
+      previousMarketPriceInr: parsedBreakdown.previousMarketPriceInr ?? r.old_base_price_inr,
+      tournamentMedianScore: parsedBreakdown.tournamentMedianScore,
+      formulaVersion: parsedBreakdown.formulaVersion ?? 'legacy',
+      triggerEvent: parsedBreakdown.triggerEvent ?? r.match_id ?? r.tournament_id,
       suggestedBasePriceInr: r.suggested_base_price_inr,
       finalBasePriceInr: r.final_base_price_inr,
       changePct: r.change_pct,
@@ -1286,6 +1396,11 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
       sourceType: r.source_type ?? 'AUTO_MATCH',
       breakdown: {
         performanceScore: parsedBreakdown.performanceScore ?? Math.round((r.performance_index ?? 0.5) * 100),
+        tournamentMedianScore: parsedBreakdown.tournamentMedianScore,
+        valuationAnchorInr: parsedBreakdown.valuationAnchorInr ?? r.old_base_price_inr,
+        previousMarketPriceInr: parsedBreakdown.previousMarketPriceInr ?? r.old_base_price_inr,
+        formulaVersion: parsedBreakdown.formulaVersion ?? 'legacy',
+        triggerEvent: parsedBreakdown.triggerEvent ?? r.match_id ?? r.tournament_id,
         factorScores: parsedBreakdown.factorScores ?? {
           eliminationsScore: null,
           priorRecordScore: null,

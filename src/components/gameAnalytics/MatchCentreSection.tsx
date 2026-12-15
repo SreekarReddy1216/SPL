@@ -359,6 +359,7 @@ export function MatchCentreSection({
                             <th className="px-2 py-2.5 text-right">Deaths</th>
                             <th className="px-2 py-2.5 text-right">Dmg Taken</th>
                             <th className="px-2 py-2.5 text-right">Assists</th>
+                            <th className="px-2 py-2.5 text-right">Survival</th>
                             <th className="px-3 py-2.5 text-right">Rating /10</th>
                           </tr>
                         </thead>
@@ -416,6 +417,11 @@ export function MatchCentreSection({
                                 </td>
                                 <td className="px-2 py-2.5 text-right tabular-nums text-on-surface-muted">
                                   {row?.assists ?? 'N/A'}
+                                </td>
+                                <td className="px-2 py-2.5 text-right tabular-nums text-on-surface-muted">
+                                  {row?.survivalTimeSeconds !== null && row?.survivalTimeSeconds !== undefined
+                                    ? `${row.survivalTimeSeconds}s`
+                                    : 'N/A'}
                                 </td>
                                 <td className="px-3 py-2.5 text-right">
                                   {rating ? (

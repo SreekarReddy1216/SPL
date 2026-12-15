@@ -459,11 +459,16 @@ export function CentralPlayerModal({
                           <td className="px-3 py-2 font-body text-xs text-on-surface-muted">
                             <div>{v.reason}</div>
                             <div className="mt-0.5 font-mono text-[10px] text-on-surface-muted/80">
-                              Score {v.breakdown.performanceScore}/100 • {v.breakdown.matchesPlayed}M
+                              Score {v.breakdown.performanceScore}/100
+                              {v.breakdown.tournamentMedianScore !== undefined
+                                ? ` vs Med ${v.breakdown.tournamentMedianScore}`
+                                : ''}
+                              {' '}• {v.breakdown.matchesPlayed}M
                               {v.breakdown.totalEliminations > 0 ? ` • ${v.breakdown.totalEliminations}E` : ''}
                               {v.breakdown.avgElims !== null ? ` (${v.breakdown.avgElims}/M)` : ''}
                               {v.breakdown.mvps > 0 ? ` • ${v.breakdown.mvps} Match MVP` : ''}
                               {v.breakdown.isOverallTournamentMvp ? ' • Overall Tour MVP' : ''}
+                              {v.formulaVersion ? ` • ${v.formulaVersion}` : ''}
                             </div>
                           </td>
                         </tr>

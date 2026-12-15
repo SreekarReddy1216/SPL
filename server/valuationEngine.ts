@@ -142,15 +142,67 @@ export function computeNormalizedMatchRatings(
   return result;
 }
 
+export const VALUATION_FORMULA_VERSION = 'relative-exp2-v2.0';
+
 export interface PlayerValuationProposal {
   playerId: string;
-  oldBasePriceInr: number;
+  oldBasePriceInr: number; // Immutable tournament valuation anchor
+  valuationAnchorInr: number;
+  previousMarketPriceInr: number;
   suggestedBasePriceInr: number;
   changePct: number;
+  performanceScore: number;
+  tournamentMedianScore: number;
   performanceIndex: number;
   trendDirection: MarketTrend;
   breakdown: ValuationBreakdown;
   reason: string;
+}
+
+/**
+ * Computes statistical median across all eligible tournament players' performance scores.
+ */
+export function computeTournamentMedian(scores: number[]): number {
+  if (scores.length === 0) return 50;
+  const sorted = [...scores].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median =
+    sorted.length % 2 === 1
+      ? sorted[mid]
+      : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Number(median.toFixed(2));
+}
+
+/**
+ * Exact Relative Player Market Formula:
+ *   New Market Price = Valuation Anchor * 2^((Player Score - Tournament Median Score) / 100)
+ *
+ * - Rounds to integer ₹1 Lakh (₹100,000 = ₹0.01 Cr) precision (e.g. ₹26.39 Cr, ₹23.78 Cr, ₹18.03 Cr, ₹16.25 Cr).
+ * - Never applies arbitrary min/max percentage caps or artificial league-purse ceilings.
+ * - Guarantees non-negative price (>= 0).
+ */
+export function computeRelativeMarketPrice(params: {
+  anchorPriceInr: number;
+  playerScore: number;
+  tournamentMedianScore: number;
+}): {
+  newMarketPriceInr: number;
+  changePct: number;
+  multiplier: number;
+} {
+  const safeAnchor = Math.max(0, Math.round(params.anchorPriceInr));
+  const exponent = (params.playerScore - params.tournamentMedianScore) / 100;
+  const multiplier = Math.pow(2, exponent);
+  // Nearest ₹1 Lakh (₹0.01 Cr = 100,000 INR) integer arithmetic
+  const stepInr = 100_000;
+  const newMarketPriceInr = Math.max(0, Math.round((safeAnchor * multiplier) / stepInr) * stepInr);
+  const changePct =
+    safeAnchor > 0 ? Number(((multiplier - 1) * 100).toFixed(2)) : 0;
+  return {
+    newMarketPriceInr,
+    changePct,
+    multiplier,
+  };
 }
 
 export interface FourFactorValuationContext {
@@ -159,6 +211,7 @@ export interface FourFactorValuationContext {
   allCompletedMatches?: LeagueMatchRecord[];
   rosters?: TournamentRosterRecord[];
   auctionLots?: AuctionLotRecord[];
+  triggerEvent?: string;
 }
 
 /**
@@ -302,9 +355,6 @@ export function calculatePostMatchValuationProposals(
   const wMatchMvp = Math.max(0, Number(rules.matchMvpWeight ?? 15));
   const wOverallMvp = Math.max(0, Number(rules.overallMvpWeight ?? 20));
 
-  const fullSamples = Math.max(1, rules.minMatchesFullWeight ?? 4);
-  const smoothingFactor = clamp(rules.smoothingFactor ?? 0.65, 0.1, 1);
-
   const resolvedAnchors =
     anchorPriceByPlayer && Object.keys(anchorPriceByPlayer).length > 0
       ? anchorPriceByPlayer
@@ -317,7 +367,8 @@ export function calculatePostMatchValuationProposals(
           })
         : undefined;
 
-  return activePlayers.map((item) => {
+  // Stage 1: Score every eligible player (0-100) using ONLY the 4 verified factors
+  const scoredPlayers = activePlayers.map((item) => {
     // 1. Eliminations (Kills) [0..1]
     const fElim: number | null =
       item.avgElim !== null && wElim > 0
@@ -387,42 +438,54 @@ export function calculatePostMatchValuationProposals(
           : 0,
     };
 
-    const sampleDampener = Number(
-      clamp(item.matchesPlayed / fullSamples, 0.35, 1.0).toFixed(2)
-    );
+    return {
+      item,
+      fElim,
+      fPrior,
+      fMatchMvp,
+      fOverallMvp,
+      performanceScore,
+      performanceIndex,
+      effectiveWeightsPct,
+    };
+  });
 
-    // Market price delta centered around 55/100 competitive benchmark
-    const centered = (performanceScore - 55) / 45;
-    const targetPct =
-      centered >= 0
-        ? centered * rules.maxChangePct
-        : centered * Math.abs(rules.minChangePct);
-    const rawPct = clamp(
-      targetPct * sampleDampener * smoothingFactor,
-      rules.minChangePct,
-      rules.maxChangePct
-    );
+  // Stage 2: Tournament Median across ALL eligible players in the active tournament
+  const tournamentMedianScore = computeTournamentMedian(
+    scoredPlayers.map((s) => s.performanceScore)
+  );
+  const triggerEvent =
+    context?.triggerEvent ?? sortedMatches[sortedMatches.length - 1]?.id ?? currentTourId;
 
-    const oldPrice =
+  // Stage 3: Relative exponential valuation anchored strictly to each player's fixed tournament anchor
+  return scoredPlayers.map((scored) => {
+    const { item, fElim, fPrior, fMatchMvp, fOverallMvp, performanceScore, performanceIndex, effectiveWeightsPct } =
+      scored;
+
+    const anchorPriceInr =
       resolvedAnchors?.[item.player.id] ?? item.player.currentBasePriceInr;
-    const rawNewPrice = oldPrice * (1 + rawPct / 100);
-    const step = Math.max(1_000_000, rules.stepInr);
-    const effectiveMinFloor = Math.min(rules.minFloorInr, oldPrice);
-    const effectiveMaxCap = Math.max(rules.maxCapInr, oldPrice);
-    const snappedPrice = clamp(
-      Math.round(rawNewPrice / step) * step,
-      effectiveMinFloor,
-      effectiveMaxCap
-    );
+    const previousMarketPriceInr = item.player.currentBasePriceInr;
 
-    const actualChangePct =
-      oldPrice > 0 ? Number((((snappedPrice - oldPrice) / oldPrice) * 100).toFixed(1)) : 0;
+    const { newMarketPriceInr, changePct } = computeRelativeMarketPrice({
+      anchorPriceInr,
+      playerScore: performanceScore,
+      tournamentMedianScore,
+    });
 
     const trendDirection: MarketTrend =
-      snappedPrice > oldPrice ? 'RISING' : snappedPrice < oldPrice ? 'FALLING' : 'STABLE';
+      newMarketPriceInr > anchorPriceInr
+        ? 'RISING'
+        : newMarketPriceInr < anchorPriceInr
+          ? 'FALLING'
+          : 'STABLE';
 
     const breakdown: ValuationBreakdown = {
-      performanceScore: Math.round(performanceScore),
+      performanceScore,
+      tournamentMedianScore,
+      valuationAnchorInr: anchorPriceInr,
+      previousMarketPriceInr,
+      formulaVersion: VALUATION_FORMULA_VERSION,
+      triggerEvent,
       factorScores: {
         eliminationsScore: fElim !== null ? Math.round(fElim * 100) : null,
         priorRecordScore: fPrior !== null ? Math.round(fPrior * 100) : null,
@@ -437,12 +500,13 @@ export function calculatePostMatchValuationProposals(
       avgElims: item.avgElim !== null ? Number(item.avgElim.toFixed(1)) : null,
       mvps: item.matchMvpCount,
       isOverallTournamentMvp: item.isOverallMvp,
-      sampleDampener,
-      smoothingFactor,
+      sampleDampener: 1,
+      smoothingFactor: 1,
     };
 
+    const sign = changePct > 0 ? '+' : '';
     const reasonParts = [
-      `Score ${breakdown.performanceScore}/100`,
+      `Score ${performanceScore}/100 vs Median ${tournamentMedianScore} (${sign}${changePct}%)`,
       `Kills ${item.totalElims}E (${item.avgElim?.toFixed(1)} avg • ${effectiveWeightsPct.eliminations}% wt)`,
       fPrior !== null ? `Prior ${item.priorMatchesCount}M (${effectiveWeightsPct.priorRecord}% wt)` : null,
       fMatchMvp !== null ? `Match MVP ${item.matchMvpCount} (${effectiveWeightsPct.matchMvp}% wt)` : null,
@@ -455,9 +519,13 @@ export function calculatePostMatchValuationProposals(
 
     return {
       playerId: item.player.id,
-      oldBasePriceInr: oldPrice,
-      suggestedBasePriceInr: snappedPrice,
-      changePct: actualChangePct,
+      oldBasePriceInr: anchorPriceInr,
+      valuationAnchorInr: anchorPriceInr,
+      previousMarketPriceInr,
+      suggestedBasePriceInr: newMarketPriceInr,
+      changePct,
+      performanceScore,
+      tournamentMedianScore,
       performanceIndex,
       trendDirection,
       breakdown,

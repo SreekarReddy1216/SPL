@@ -186,6 +186,11 @@ export interface ValuationRuleRecord {
 
 export interface ValuationBreakdown {
   performanceScore: number; // 0..100 normalized weighted score across active factors
+  tournamentMedianScore?: number; // Median performance score across all eligible players
+  valuationAnchorInr?: number; // Immutable tournament anchor (purchase price or captain base)
+  previousMarketPriceInr?: number; // Player market price immediately prior to this recalculation
+  formulaVersion?: string; // e.g. 'relative-exp2-v2.0'
+  triggerEvent?: string; // Match ID or trigger event label
   factorScores: {
     eliminationsScore: number | null; // 0..100
     priorRecordScore: number | null; // 0..100 (null if no prior match/tournament records)
@@ -215,6 +220,11 @@ export interface PlayerValuationRecord {
   tournamentId: string;
   matchId: string | null;
   oldBasePriceInr: number;
+  valuationAnchorInr?: number;
+  previousMarketPriceInr?: number;
+  tournamentMedianScore?: number;
+  formulaVersion?: string;
+  triggerEvent?: string;
   suggestedBasePriceInr: number;
   finalBasePriceInr: number | null;
   changePct: number;
@@ -290,6 +300,11 @@ export interface TournamentLeaderboardRow {
   player: LeaguePlayer;
   teamId: string | null;
   teamName: string;
+  role: 'CAPTAIN' | 'DRAFTED' | null;
+  basePriceInr: number;
+  auctionPriceInr: number | null;
+  currentMarketInr: number;
+  marketDeltaPct: number;
   matchesPlayed: number;
   totalEliminations: number | null;
   totalDamageDealt: number | null;

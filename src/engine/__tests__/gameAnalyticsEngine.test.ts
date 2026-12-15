@@ -72,28 +72,32 @@ test('1-2: Official roster IGNs, Match 1 & Match 2 stats, and Harsh Match 2 MVP 
   assert.equal(m2.mvpPlayers[0]?.name, 'Harsh');
 });
 
-test('3-4: Series score displays 1-1, Match 3 POSTPONED, and Harsh + Sreekar lead MVPs', () => {
+test('3-4: Series score displays 3-1, Match 4 COMPLETED (Team Ace), and Harsh + Sreekar lead MVPs', () => {
   const state = createInitialGameAnalyticsState();
   const overview = computeSeriesOverview(state);
 
-  assert.equal(overview.aceWins, 1);
+  assert.equal(overview.aceWins, 3);
   assert.equal(overview.intrepidWins, 1);
-  assert.equal(overview.completedMatches, 2);
-  assert.equal(overview.postponedMatches, 1);
-  assert.equal(overview.upcomingMatches, 6);
-  assert.equal(overview.remainingMatches, 7);
+  assert.equal(overview.completedMatches, 4);
+  assert.equal(overview.postponedMatches, 0);
+  assert.equal(overview.upcomingMatches, 5);
+  assert.equal(overview.remainingMatches, 5);
   assert.equal(overview.championTeamId, null);
-  assert.equal(overview.totalEliminations, 212);
-  assert.equal(overview.aceTotalEliminations, 103);
-  assert.equal(overview.intrepidTotalEliminations, 109);
+  assert.equal(overview.totalEliminations, 400);
+  assert.equal(overview.aceTotalEliminations, 200);
+  assert.equal(overview.intrepidTotalEliminations, 200);
 
   const mvpIds = new Set(overview.mvpLeaders.map((p) => p.player.id));
   assert.equal(mvpIds.has('player_sreekar'), true);
   assert.equal(mvpIds.has('player_harsh'), true);
 
   const m3 = state.matches.find((m) => m.matchNumber === 3);
-  assert.equal(m3?.status, 'POSTPONED');
-  assert.equal(m3?.winnerId, null);
+  assert.equal(m3?.status, 'COMPLETED');
+  assert.equal(m3?.winnerId, 'ace');
+
+  const m4 = state.matches.find((m) => m.matchNumber === 4);
+  assert.equal(m4?.status, 'COMPLETED');
+  assert.equal(m4?.winnerId, 'ace');
 });
 
 test('5-8: Tied leaderboard works overall and per-match with exact totals', () => {
@@ -102,22 +106,22 @@ test('5-8: Tied leaderboard works overall and per-match with exact totals', () =
   const teams = computeTeamComparison(state);
 
   assert.equal(leaderboard.length, 10);
-  assert.equal(teams.ace.totalEliminations, 103);
-  assert.equal(teams.intrepid.totalEliminations, 109);
-  assert.equal(teams.ace.mvpCount, 1);
+  assert.equal(teams.ace.totalEliminations, 200);
+  assert.equal(teams.intrepid.totalEliminations, 200);
+  assert.equal(teams.ace.mvpCount, 3);
   assert.equal(teams.intrepid.mvpCount, 1);
 
   const expected: Array<[number, string, number, number]> = [
-    [1, 'Sreekar', 31, 1],
-    [1, 'Harsh', 31, 1],
-    [3, 'Ankur', 29, 0],
-    [4, 'Vansh', 23, 0],
-    [5, 'Manish', 22, 0],
-    [6, 'Prashanth', 19, 0],
-    [7, 'Sai', 18, 0],
-    [8, 'Deepak', 17, 0],
-    [9, 'Arpit', 12, 0],
-    [10, 'Ajay', 10, 0],
+    [1, 'Sreekar', 66, 3],
+    [2, 'Vansh', 53, 0],
+    [3, 'Harsh', 52, 1],
+    [3, 'Ankur', 52, 0],
+    [5, 'Manish', 36, 0],
+    [5, 'Deepak', 36, 0],
+    [7, 'Sai', 34, 0],
+    [8, 'Prashanth', 28, 0],
+    [9, 'Ajay', 24, 0],
+    [10, 'Arpit', 19, 0],
   ];
 
   leaderboard.forEach((row, idx) => {
@@ -158,13 +162,23 @@ test('9: Performance Rating engine computes normalized 0-10 ratings in M1 and PE
     assert.equal(r.category, 'Pending');
   }
 
-  // Player tournament rating uses only rated completed matches (M1 = 1 rated match, M2 pending)
+  // Player tournament rating uses only rated completed matches (M1, M3 & M4 rated, M2 pending)
   const stats = computePlayerStats(state);
   const harsh = stats.find((p) => p.player.id === 'player_harsh')!;
-  assert.equal(harsh.matchesPlayed, 2);
-  assert.equal(harsh.matchesRated, 1);
+  assert.equal(harsh.matchesPlayed, 4);
+  assert.equal(harsh.matchesRated, 3);
   assert.equal(harsh.mvpCount, 1);
-  assert.equal(harsh.avgRating, m1Ratings['player_harsh'].effectiveScore);
+  const m3Ratings = computeMatchRatings(state, state.matches[2]);
+  const m4Ratings = computeMatchRatings(state, state.matches[3]);
+  const expectedHarshAvg = Number(
+    (
+      ((m1Ratings['player_harsh'].effectiveScore ?? 0) +
+        (m3Ratings['player_harsh'].effectiveScore ?? 0) +
+        (m4Ratings['player_harsh'].effectiveScore ?? 0)) /
+      3
+    ).toFixed(1)
+  );
+  assert.equal(harsh.avgRating, expectedHarshAvg);
 
   assert.equal(classifyRating(9.2), 'Elite');
   assert.equal(classifyRating(8.4), 'Excellent');
@@ -224,7 +238,7 @@ test('10-12: Admin overrides (auditable), rating weight updates, match edits, an
   assert.equal(withConfig.state.ratingConfig.algorithmVersion, 'v1.1.0');
   assert.equal(withConfig.state.ratingVersions.length, 2);
 
-  // Add Match 3 & edit without double counting
+  // Add Match 5 & edit without double counting
   const fullStats: PlayerMatchStats[] = OFFICIAL_PLAYERS.map((p) => ({
     playerId: p.id,
     eliminations: p.teamId === 'ace' ? 10 : 8,
@@ -236,26 +250,26 @@ test('10-12: Admin overrides (auditable), rating weight updates, match edits, an
     placementContribution: null,
   }));
 
-  const m3Saved = saveMatchResult(initial, {
-    matchId: 'match_3',
+  const m5Saved = saveMatchResult(initial, {
+    matchId: 'match_5',
     status: 'COMPLETED',
     published: true,
     winnerId: 'ace',
     mvpPlayerIds: ['player_vansh'],
     date: 'Day 2',
-    notes: 'Rescheduled Match 3',
+    notes: 'Match 5 test',
     screenshots: [],
     playerStats: fullStats,
   });
-  assert.equal(m3Saved.ok, true);
-  assert.equal(computeTeamComparison(m3Saved.state).ace.totalEliminations, 153);
+  assert.equal(m5Saved.ok, true);
+  assert.equal(computeTeamComparison(m5Saved.state).ace.totalEliminations, 250);
 
-  // Edit M3 Vansh 10 -> 14 (must add 4, never double count)
+  // Edit M5 Vansh 10 -> 14 (must add 4, never double count)
   const editedStats = fullStats.map((r) =>
     r.playerId === 'player_vansh' ? { ...r, eliminations: 14 } : r
   );
-  const m3Edited = saveMatchResult(m3Saved.state, {
-    matchId: 'match_3',
+  const m5Edited = saveMatchResult(m5Saved.state, {
+    matchId: 'match_5',
     status: 'COMPLETED',
     published: true,
     winnerId: 'ace',
@@ -265,8 +279,8 @@ test('10-12: Admin overrides (auditable), rating weight updates, match edits, an
     screenshots: [],
     playerStats: editedStats,
   });
-  assert.equal(m3Edited.ok, true);
-  assert.equal(computeTeamComparison(m3Edited.state).ace.totalEliminations, 157);
+  assert.equal(m5Edited.ok, true);
+  assert.equal(computeTeamComparison(m5Edited.state).ace.totalEliminations, 254);
 
   // Player management profile update
   const updatedPlayer = updatePlayerProfile(initial, {
@@ -277,12 +291,12 @@ test('10-12: Admin overrides (auditable), rating weight updates, match edits, an
   assert.equal(updatedPlayer.ok, true);
 
   // Clear match restores state & cleans overrides
-  const clearedM3 = clearMatchData(m3Edited.state, 'match_3', 'POSTPONED');
-  assert.equal(clearedM3.ok, true);
-  assert.equal(computeSeriesOverview(clearedM3.state).aceWins, 1);
+  const clearedM5 = clearMatchData(m5Edited.state, 'match_5', 'UPCOMING');
+  assert.equal(clearedM5.ok, true);
+  assert.equal(computeSeriesOverview(clearedM5.state).aceWins, 3);
 
   // Unused import sanity check
-  assert.equal(setMatchStatus(initial, 'match_4', 'COMPLETED').ok, false);
+  assert.equal(setMatchStatus(initial, 'match_6', 'COMPLETED').ok, false);
 });
 
 test('13-14: Schema v1->v2 migration preserves Harsh Match 2 MVP & updated IGNs, and CSV exports include Ratings & Harsh', () => {
@@ -305,8 +319,9 @@ test('13-14: Schema v1->v2 migration preserves Harsh Match 2 MVP & updated IGNs,
   const teamCsv = exportTeamAnalyticsCSV(migrated);
 
   assert.match(matchesCsv, /2,COMPLETED,YES,Day 1,INTREPID ESPORTS,49,57,106,N\/A,N\/A,N\/A,N\/A,N\/A,Harsh/);
-  assert.match(matchesCsv, /3,POSTPONED/);
+  assert.match(matchesCsv, /3,COMPLETED,YES,Rescheduled • Day 2,TEAM ACE,55,48,103,11857,11972,23829,6\.8,6\.1,Sreekar/);
+  assert.match(matchesCsv, /4,COMPLETED,YES,Day 2 • Match 4,TEAM ACE,42,43,85,13572,13456,27028,.*,Sreekar/);
   assert.match(playersCsv, /Harsh,CoolharshOP,INTREPID ESPORTS/);
   assert.match(leaderboardCsv, /Avg Rating \/10/);
-  assert.match(teamCsv, /TEAM ACE,1,1,50.0,103/);
+  assert.match(teamCsv, /TEAM ACE,3,1,75\.0,200/);
 });

@@ -23,8 +23,21 @@ import {
 import { leagueSnapshotToGameAnalyticsState } from '../../src/services/leagueApi';
 import type { LeagueSnapshot } from '../../src/types/league';
 import { createLeagueDatabase } from '../db';
+import {
+  applySeason1Match4Result,
+  deduplicateScreenshotRows,
+  resolvePlayerByIgn,
+  SEASON1_MATCH3_SCREENSHOT_ROWS,
+  SEASON1_MATCH4_SCREENSHOT_ROWS,
+} from '../matchImport';
 import { createApp } from '../routes';
 import { createTursoSyncedDatabase } from '../tursoSync';
+import {
+  calculatePostMatchValuationProposals,
+  computeRelativeMarketPrice,
+  computeTournamentMedian,
+  VALUATION_FORMULA_VERSION,
+} from '../valuationEngine';
 import { handleVercelApiRequest, resetVercelAppCacheForTests } from '../vercelApp';
 
 async function startTestServer(dbPath = ':memory:') {
@@ -76,7 +89,8 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     assert.equal(s1Matches[1].winnerTeamId, 'intrepid');
     assert.deepEqual(s1Matches[1].mvpPlayerIds, ['player_harsh']);
     assert.equal(s1Matches[1].performances[0].damageDealt, null); // N/A preserved
-    assert.equal(s1Matches[2].status, 'POSTPONED');
+    assert.equal(s1Matches[2].status, 'COMPLETED');
+    assert.equal(s1Matches[2].winnerTeamId, 'ace');
 
     // 2. Verify backend RBAC rejects unauthenticated & viewer mutations
     const unauthCreate = await reqJson(baseUrl, '/api/tournaments', {
@@ -328,11 +342,11 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const centralSreekar = computeCentralPlayerProfile(finalSnap, 'player_sreekar')!;
     assert.equal(centralSreekar.totalTournaments, 2);
     assert.equal(centralSreekar.rosters.length, 2);
-    assert.equal(centralSreekar.totalMvps, 2); // S1 M1 + S2 M1
+    assert.equal(centralSreekar.totalMvps, 4); // S1 (M1+M3+M4) + S2 M1
 
     // Verify Season 1 historical match & roster totals are 100% untouched!
     const finalS1Lb = computeTournamentLeaderboard(finalSnap, 'tour_spl_s1', 'eliminations');
-    assert.equal(finalS1Lb[0].totalEliminations, 31);
+    assert.equal(finalS1Lb[0].totalEliminations, 66);
     const s1ResCheck = finalSnap.tournaments.find((t) => t.id === 'tour_spl_s1')!;
     assert.equal(s1ResCheck.status, 'LIVE');
 
@@ -359,7 +373,10 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     assert.equal(s2SreekarVal.oldBasePriceInr, 30 * CR); // Anchored at Season 2 purchase price (₹30 Cr)
 
     assert.match(exportTeamInvestmentCSV(finalSnap, 'tour_spl_s1'), /TEAM ACE/);
-    assert.match(exportMarketAndRoiCSV(finalSnap, 'tour_spl_s1'), /Sreekar.*200000000,325000000,125000000,62\.5%/);
+    assert.match(
+      exportMarketAndRoiCSV(finalSnap, 'tour_spl_s1'),
+      new RegExp(`Sreekar.*200000000,${s2SreekarVal.finalBasePriceInr}`)
+    );
 
     // 7. Database Integrity, Checksummed Backup & Atomic Restore Recovery
     // RBAC guard: unauthenticated & viewer requests must fail
@@ -368,20 +385,20 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const viewerBackup = await reqJson(baseUrl, '/api/admin/db/backup', { token: viewerToken });
     assert.equal(viewerBackup.status, 403);
 
-    // Admin integrity check passes cleanly (schema v8, 0 FK violations)
+    // Admin integrity check passes cleanly (schema v11, 0 FK violations)
     const intRes = await reqJson(baseUrl, '/api/admin/db/integrity', { token });
     assert.equal(intRes.status, 200);
     assert.equal(intRes.json.healthy, true);
-    assert.equal(intRes.json.schemaVersion, 8);
+    assert.equal(intRes.json.schemaVersion, 12);
     assert.equal(intRes.json.foreignKeyViolations, 0);
-    assert.equal(intRes.json.migrations.length, 8);
+    assert.equal(intRes.json.migrations.length, 12);
 
     // Export verified checksummed backup of Season 1 + Season 2 state
     const backupRes = await reqJson(baseUrl, '/api/admin/db/backup', { token });
     assert.equal(backupRes.status, 200);
     const backupBundle = backupRes.json;
     assert.equal(backupBundle.backupFormatVersion, 1);
-    assert.equal(backupBundle.schemaVersion, 8);
+    assert.equal(backupBundle.schemaVersion, 12);
     assert.equal(backupBundle.counts.tournaments, 2);
 
     // Create a post-backup Season 3 tournament so restore clearly rolls state back cleanly
@@ -476,8 +493,8 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
       body: legacyBundle,
     });
     assert.equal(legacyRestore.status, 200);
-    assert.equal(legacyRestore.json.report.schemaVersion, 8);
-    assert.equal(legacyRestore.json.report.migrations.length, 8);
+    assert.equal(legacyRestore.json.report.schemaVersion, 12);
+    assert.equal(legacyRestore.json.report.migrations.length, 12);
   } finally {
     server.close();
     db.close();
@@ -708,14 +725,14 @@ test('Automated Auto-Published Performance & Market Price Engine: Immediate Matc
     const harshAuto = s1Snap.valuations.find((v) => v.playerId === 'player_harsh' && v.status === 'APPROVED')!;
     assert.ok(harshAuto);
     assert.equal(harshAuto.sourceType, 'AUTO_MATCH');
-    assert.equal(harshAuto.breakdown.matchesPlayed, 2);
+    assert.equal(harshAuto.breakdown.matchesPlayed, 4);
     assert.equal(harshAuto.breakdown.overallMvpApplied, false);
     assert.equal(harshAuto.breakdown.effectiveWeightsPct.overallMvp, 0);
     // Remaining weights (40 + 25 + 15 = 80) proportionally normalized -> 50% / 31.3% / 18.8%
     assert.equal(harshAuto.breakdown.effectiveWeightsPct.eliminations, 50);
     assert.equal(harshAuto.breakdown.effectiveWeightsPct.priorRecord, 31.3);
     assert.equal(harshAuto.breakdown.effectiveWeightsPct.matchMvp, 18.8);
-    assert.ok(harshAuto.breakdown.performanceScore >= 90);
+    assert.ok(harshAuto.breakdown.performanceScore >= 65);
 
     const aceTeam = s1Snap.tournamentTeams.find((t) => t.teamId === 'ace')!;
     const intTeam = s1Snap.tournamentTeams.find((t) => t.teamId === 'intrepid')!;
@@ -745,8 +762,8 @@ test('Automated Auto-Published Performance & Market Price Engine: Immediate Matc
     assert.equal(updRules.status, 200);
     assert.equal(updRules.json.snapshot.rules.smoothingFactor, 0.7);
 
-    // 3. Save completed Match 3 -> IMMEDIATELY recalculates & auto-publishes affected players (damage/survival ignored)
-    const m3 = s1Snap.matches.find((m) => m.tournamentId === 'tour_spl_s1' && m.matchNumber === 3)!;
+    // 3. Save completed Match 5 -> IMMEDIATELY recalculates & auto-publishes affected players (damage/survival ignored)
+    const m3 = s1Snap.matches.find((m) => m.tournamentId === 'tour_spl_s1' && m.matchNumber === 5)!;
     const m3Payload = {
       status: 'COMPLETED',
       published: true,
@@ -774,7 +791,7 @@ test('Automated Auto-Published Performance & Market Price Engine: Immediate Matc
       (v) => v.matchId === m3.id && v.playerId === 'player_ajay' && v.status === 'APPROVED'
     )!;
     assert.ok(sreekarM3Val);
-    assert.equal(sreekarM3Val.breakdown.matchesPlayed, 3);
+    assert.equal(sreekarM3Val.breakdown.matchesPlayed, 5);
     // Despite Ajay having 9999 dmg / 0 deaths / 1800s survival and Sreekar having 100 dmg / 20 deaths / 10s survival,
     // strict 4-factor engine scores Sreekar way above Ajay strictly on Kills + Prior + Match MVPs!
     assert.ok(sreekarM3Val.breakdown.performanceScore > ajayM3Val.breakdown.performanceScore + 50);
@@ -930,8 +947,8 @@ test('Cross-Page Canonical Consistency, Live Session Sync & Multi-Season Isolati
           m.playerStats.filter((ps) => intPlayerIds.has(ps.playerId)).reduce((psSum, ps) => psSum + (ps.eliminations ?? 0), 0),
         0
       );
-    assert.equal(aceTotalElims, 103);
-    assert.equal(intTotalElims, 109);
+    assert.equal(aceTotalElims, 200);
+    assert.equal(intTotalElims, 200);
     assert.equal(aceTotalElims + intTotalElims, canonicalS1.seriesScore.totalEliminations);
 
     // Every rostered player matches identically across Leaderboard, Central Profile, Market Analytics & Game Analytics
@@ -1449,6 +1466,287 @@ test('Purchase-Price-Anchored Valuation Lifecycle, Non-Compounding Match Re-Save
       44 * CR
     );
     assert.equal(s1SreekarPlayer.initialBasePriceInr, 20 * CR);
+  } finally {
+    server.close();
+    db.close();
+  }
+});
+
+test('Relative Exponential Player Market Model: Exact Formula, Median Benchmark, Downward Movements, Missing Stats & Determinism', async () => {
+  const CR = 10_000_000;
+  // 1. Verify exact formula outputs on ₹20 Cr anchor & Median = 50 (no arbitrary % caps)
+  const cases = [
+    { score: 90, expectedPct: 31.95, expectedInr: 263_900_000 }, // ₹26.39 Cr
+    { score: 75, expectedPct: 18.92, expectedInr: 237_800_000 }, // ₹23.78 Cr
+    { score: 50, expectedPct: 0, expectedInr: 200_000_000 }, // ₹20.00 Cr
+    { score: 35, expectedPct: -9.87, expectedInr: 180_300_000 }, // ₹18.03 Cr
+    { score: 20, expectedPct: -18.77, expectedInr: 162_500_000 }, // ₹16.25 Cr
+  ];
+  for (const c of cases) {
+    const out = computeRelativeMarketPrice({
+      anchorPriceInr: 20 * CR,
+      playerScore: c.score,
+      tournamentMedianScore: 50,
+    });
+    assert.equal(out.changePct, c.expectedPct, `Pct mismatch for score ${c.score}`);
+    assert.equal(out.newMarketPriceInr, c.expectedInr, `Price mismatch for score ${c.score}`);
+    assert.ok(out.newMarketPriceInr >= 0);
+  }
+
+  // Median helper handles both odd and even pool counts accurately
+  assert.equal(computeTournamentMedian([90, 20, 50]), 50);
+  assert.equal(computeTournamentMedian([10, 40, 60, 90]), 50);
+
+  // 2. Verify live Season 1 database records against relative formula
+  const { db, server, baseUrl } = await startTestServer(':memory:');
+  try {
+    const pub = await reqJson(baseUrl, '/api/league/snapshot');
+    assert.equal(pub.status, 200);
+    const snap = pub.json as LeagueSnapshot;
+    const activeVals = snap.valuations.filter(
+      (v) => v.tournamentId === 'tour_spl_s1' && v.status === 'APPROVED'
+    );
+    assert.equal(activeVals.length, 10);
+
+    // Every active valuation must carry formulaVersion, median, anchor, and both UP & DOWN movements
+    assert.ok(activeVals.some((v) => v.changePct > 0 && v.trendDirection === 'RISING'));
+    assert.ok(activeVals.some((v) => v.changePct < 0 && v.trendDirection === 'FALLING'));
+    for (const v of activeVals) {
+      assert.equal(v.formulaVersion, VALUATION_FORMULA_VERSION);
+      assert.ok(typeof v.tournamentMedianScore === 'number' && v.tournamentMedianScore > 0);
+      assert.ok(typeof v.valuationAnchorInr === 'number' && v.valuationAnchorInr > 0);
+      assert.ok((v.finalBasePriceInr ?? 0) >= 0);
+    }
+
+    // 3. Register a new player with ZERO verified matches -> retains explicit initial price (never treated as 0 perf or included in median)
+    const login = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'SAPL@2026' },
+    });
+    assert.equal(login.status, 200);
+    const token = login.json.token;
+
+    const regIdle = await reqJson(baseUrl, '/api/players', {
+      method: 'POST',
+      token,
+      body: { name: 'BenchPlayer', ign: 'TAxBench', basePriceInr: 12 * CR },
+    });
+    assert.equal(regIdle.status, 201);
+    const idleId = regIdle.json.playerId as string;
+
+    // Trigger Match 3 with missing/null stats for BenchPlayer & telemetry only for Sreekar/Ajay ->
+    // Median uses ALL 10 eligible Season 1 players (NOT just Sreekar & Ajay!), excludes BenchPlayer,
+    // recalculates ALL 10 eligible players, and preserves BenchPlayer at ₹12 Cr!
+    const m3 = snap.matches.find((m) => m.tournamentId === 'tour_spl_s1' && m.matchNumber === 3)!;
+    const m3Save = await reqJson(baseUrl, `/api/matches/${m3.id}`, {
+      method: 'PUT',
+      token,
+      body: {
+        status: 'COMPLETED',
+        published: true,
+        winnerTeamId: 'intrepid',
+        mvpPlayerIds: ['player_ajay'],
+        performances: [
+          { playerId: 'player_sreekar', teamId: 'ace', eliminations: 2 },
+          { playerId: 'player_ajay', teamId: 'intrepid', eliminations: 20 },
+          { playerId: idleId, teamId: 'ace', eliminations: null },
+        ],
+      },
+    });
+    assert.equal(m3Save.status, 200);
+    const postM3 = m3Save.json.snapshot as LeagueSnapshot;
+
+    // BenchPlayer (null eliminations) MUST retain ₹12 Cr untouched!
+    assert.equal(postM3.players.find((p) => p.id === idleId)!.currentBasePriceInr, 12 * CR);
+
+    // Players who didn't play in Match 3 (e.g. Harsh, Ankur) STILL got recalculated against the new 10-player tournament median!
+    const harshM3Val = postM3.valuations.find(
+      (v) => v.tournamentId === 'tour_spl_s1' && v.playerId === 'player_harsh' && v.status === 'APPROVED'
+    )!;
+    assert.equal(harshM3Val.matchId, m3.id);
+
+    // 4. Determinism: identical inputs produce 100% identical outputs
+    const s1Completed = postM3.matches.filter(
+      (m) => m.tournamentId === 'tour_spl_s1' && m.status === 'COMPLETED' && m.published
+    );
+    const run1 = calculatePostMatchValuationProposals(postM3.players, s1Completed, postM3.rules, undefined, {
+      currentTournament: postM3.tournaments.find((t) => t.id === 'tour_spl_s1'),
+      allTournaments: postM3.tournaments,
+      allCompletedMatches: postM3.matches,
+      rosters: postM3.rosters,
+      auctionLots: postM3.auctionLots,
+    });
+    const run2 = calculatePostMatchValuationProposals(postM3.players, s1Completed, postM3.rules, undefined, {
+      currentTournament: postM3.tournaments.find((t) => t.id === 'tour_spl_s1'),
+      allTournaments: postM3.tournaments,
+      allCompletedMatches: postM3.matches,
+      rosters: postM3.rosters,
+      auctionLots: postM3.auctionLots,
+    });
+    assert.deepEqual(run1, run2);
+  } finally {
+    server.close();
+    db.close();
+  }
+});
+
+test('Season 1 Match 3 Official Import: Exact/Alias IGN Resolution, Zero Duplication, 2–1 Series Lead & 4-Factor Recalculation', async () => {
+  const { db, server, baseUrl } = await startTestServer(':memory:');
+  try {
+    const res = await reqJson(baseUrl, '/api/league/snapshot');
+    assert.equal(res.status, 200);
+    const snap = res.json as LeagueSnapshot;
+
+    // 1. Verify no duplicate players and all 10 Match 3 IGNs resolve cleanly
+    assert.equal(snap.players.length, 10);
+    for (const row of SEASON1_MATCH3_SCREENSHOT_ROWS) {
+      const resolved = resolvePlayerByIgn(snap.players, row.inputIgn);
+      assert.equal(resolved.matched, true, `Expected IGN ${row.inputIgn} to resolve`);
+      assert.ok(resolved.playerId);
+    }
+    assert.equal(resolvePlayerByIgn(snap.players, 'OGxVanSH').playerId, 'player_vansh');
+    assert.equal(resolvePlayerByIgn(snap.players, 'TAxUNBID').playerId, 'player_arpit');
+    assert.equal(resolvePlayerByIgn(snap.players, 'UnknownRandomIGN').matched, false);
+
+    // 2. Verify Match 3 & Match 4 COMPLETED state, series score 3–1 Team Ace, and all 10 screenshot records
+    const s1Computed = getCanonicalTournamentComputed(snap, 'tour_spl_s1');
+    assert.equal(s1Computed.seriesScore.teamAId, 'ace');
+    assert.equal(s1Computed.seriesScore.teamBId, 'intrepid');
+    assert.equal(s1Computed.seriesScore.teamAWins, 3);
+    assert.equal(s1Computed.seriesScore.teamBWins, 1);
+    assert.equal(s1Computed.seriesScore.completedMatches, 4);
+    assert.equal(s1Computed.seriesScore.postponedMatches, 0);
+    assert.equal(s1Computed.seriesScore.upcomingMatches, 5);
+    assert.equal(s1Computed.seriesScore.totalEliminations, 400);
+
+    const m3 = snap.matches.find((m) => m.tournamentId === 'tour_spl_s1' && m.matchNumber === 3)!;
+    assert.equal(m3.status, 'COMPLETED');
+    assert.equal(m3.winnerTeamId, 'ace');
+    assert.deepEqual(m3.mvpPlayerIds, ['player_sreekar']);
+    assert.equal(m3.performances.length, 10);
+
+    const perfByPlayer = new Map(m3.performances.map((p) => [p.playerId, p]));
+    assert.deepEqual(
+      {
+        e: perfByPlayer.get('player_sreekar')?.eliminations,
+        a: perfByPlayer.get('player_sreekar')?.assists,
+        s: perfByPlayer.get('player_sreekar')?.survivalTimeSeconds,
+        d: perfByPlayer.get('player_sreekar')?.damageDealt,
+        te: perfByPlayer.get('player_sreekar')?.timesEliminated,
+        dt: perfByPlayer.get('player_sreekar')?.damageTaken,
+      },
+      { e: 20, a: 4, s: 1777, d: 2509, te: null, dt: null }
+    );
+    assert.deepEqual(
+      {
+        e: perfByPlayer.get('player_arpit')?.eliminations,
+        a: perfByPlayer.get('player_arpit')?.assists,
+        s: perfByPlayer.get('player_arpit')?.survivalTimeSeconds,
+        d: perfByPlayer.get('player_arpit')?.damageDealt,
+      },
+      { e: 4, a: 10, s: 1928, d: 1962 }
+    );
+
+    // 3. Verify 4-factor valuation rows reflect Matches 1–4 without damage/assists/survival weights
+    const sreekarVal = snap.valuations.find(
+      (v) => v.tournamentId === 'tour_spl_s1' && v.playerId === 'player_sreekar' && v.status === 'APPROVED'
+    )!;
+    assert.ok(sreekarVal);
+    assert.equal(sreekarVal.breakdown.matchesPlayed, 4);
+    assert.equal(snap.rules.elimWeight, 40);
+    assert.equal(snap.rules.priorRecordWeight, 25);
+    assert.equal(snap.rules.matchMvpWeight, 15);
+    assert.equal(snap.rules.overallMvpWeight, 20);
+    assert.equal(sreekarVal.breakdown.effectiveWeightsPct.eliminations, 50);
+    assert.equal(sreekarVal.breakdown.effectiveWeightsPct.priorRecord, 31.3);
+    assert.equal(sreekarVal.breakdown.effectiveWeightsPct.matchMvp, 18.8);
+    assert.equal(sreekarVal.breakdown.effectiveWeightsPct.overallMvp, 0);
+  } finally {
+    server.close();
+    db.close();
+  }
+});
+
+test('Season 1 Match 4 Official Import: Overlapping Screenshot Deduplication, Team 2=ACE Resolution & 4-Factor Update', async () => {
+  const { db, server, baseUrl } = await startTestServer(':memory:');
+  try {
+    // 1. Overlapping rows (TAxKabooM + TAxAjuu appearing identically in both screenshots) deduplicate cleanly
+    const overlapped = [
+      ...SEASON1_MATCH4_SCREENSHOT_ROWS,
+      { inputIgn: 'TAxKabooM', eliminations: 3, assists: 11, timesEliminated: 12, damageDealt: 1544, damageTaken: 3636 },
+      { inputIgn: 'TAxAjuu', eliminations: 6, assists: 8, timesEliminated: 7, damageDealt: 1365, damageTaken: 2518 },
+    ];
+    const dedup = deduplicateScreenshotRows(overlapped);
+    assert.equal(dedup.rows.length, 10);
+    assert.deepEqual(dedup.duplicateIgnsIgnored, ['TAxKabooM', 'TAxAjuu']);
+
+    // Conflicting duplicate stats must throw instead of silently overwriting
+    assert.throws(
+      () =>
+        deduplicateScreenshotRows([
+          ...SEASON1_MATCH4_SCREENSHOT_ROWS,
+          { inputIgn: 'TAxKabooM', eliminations: 99, assists: 11, timesEliminated: 12, damageDealt: 1544, damageTaken: 3636 },
+        ]),
+      /Conflicting duplicate screenshot stats/
+    );
+
+    // Re-running import with overlapped rows remains 100% idempotent (exactly 10 rows, no duplicates)
+    const reimport = applySeason1Match4Result(db, { inputRows: overlapped, syncValuations: false });
+    assert.equal(reimport.applied, true);
+    assert.equal(reimport.matchedCount, 10);
+    assert.deepEqual(reimport.duplicateIgnsIgnored, ['TAxKabooM', 'TAxAjuu']);
+
+    const res = await reqJson(baseUrl, '/api/league/snapshot');
+    assert.equal(res.status, 200);
+    const snap = res.json as LeagueSnapshot;
+    assert.equal(snap.players.length, 10);
+
+    const m4 = snap.matches.find((m) => m.tournamentId === 'tour_spl_s1' && m.matchNumber === 4)!;
+    assert.equal(m4.status, 'COMPLETED');
+    assert.equal(m4.winnerTeamId, 'ace');
+    assert.deepEqual(m4.mvpPlayerIds, ['player_sreekar']);
+    assert.equal(m4.performances.length, 10);
+
+    // Player-team assignments match existing Season 1 rosters (never inverted by Room Team 2/1 slots)
+    const m4ByPlayer = new Map(m4.performances.map((p) => [p.playerId, p]));
+    assert.equal(m4ByPlayer.get('player_sai')?.teamId, 'ace');
+    assert.equal(m4ByPlayer.get('player_ajay')?.teamId, 'intrepid');
+    assert.equal(m4ByPlayer.get('player_vansh')?.teamId, 'ace');
+    assert.equal(m4ByPlayer.get('player_ankur')?.teamId, 'intrepid');
+
+    // Exact telemetry preserved & unavailable survivalTimeSeconds kept NULL
+    assert.deepEqual(
+      {
+        e: m4ByPlayer.get('player_ankur')?.eliminations,
+        a: m4ByPlayer.get('player_ankur')?.assists,
+        te: m4ByPlayer.get('player_ankur')?.timesEliminated,
+        dd: m4ByPlayer.get('player_ankur')?.damageDealt,
+        dt: m4ByPlayer.get('player_ankur')?.damageTaken,
+        s: m4ByPlayer.get('player_ankur')?.survivalTimeSeconds,
+      },
+      { e: 11, a: 15, te: 7, dd: 4154, dt: 1777, s: null }
+    );
+    assert.deepEqual(
+      {
+        e: m4ByPlayer.get('player_vansh')?.eliminations,
+        a: m4ByPlayer.get('player_vansh')?.assists,
+        te: m4ByPlayer.get('player_vansh')?.timesEliminated,
+        dd: m4ByPlayer.get('player_vansh')?.damageDealt,
+        dt: m4ByPlayer.get('player_vansh')?.damageTaken,
+      },
+      { e: 14, a: 5, te: 8, dd: 4111, dt: 2983 }
+    );
+
+    const s1Computed = getCanonicalTournamentComputed(snap, 'tour_spl_s1');
+    assert.equal(s1Computed.financialSummary.totalSpentInr, 145 * 10_000_000);
+    assert.equal(s1Computed.seriesScore.teamAWins, 3);
+    assert.equal(s1Computed.seriesScore.teamBWins, 1);
+    assert.equal(s1Computed.seriesScore.totalEliminations, 400);
+    assert.equal(s1Computed.leaderboard[0].player.name, 'Sreekar');
+    assert.equal(s1Computed.leaderboard[0].totalEliminations, 66);
+    assert.equal(s1Computed.leaderboard[0].mvpCount, 3);
+    assert.equal(s1Computed.leaderboard[1].player.name, 'Vansh');
+    assert.equal(s1Computed.leaderboard[1].totalEliminations, 53);
   } finally {
     server.close();
     db.close();
