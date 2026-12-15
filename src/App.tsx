@@ -775,7 +775,7 @@ export default function App() {
                         : 'text-on-surface-muted hover:text-on-surface'
                       }`}
                   >
-                    Bo9 Deep Dive
+                    Series &amp; In-Game Results
                   </button>
                 </div>
               </div>

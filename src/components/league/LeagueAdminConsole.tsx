@@ -178,7 +178,7 @@ export function LeagueAdminConsole({
 
   // Match Entry Form
   const [selectedMatchId, setSelectedMatchId] = useState<string>('');
-  const [matchStatus, setMatchStatus] = useState<'UPCOMING' | 'LIVE' | 'COMPLETED' | 'POSTPONED'>('COMPLETED');
+  const [matchStatus, setMatchStatus] = useState<'UPCOMING' | 'LIVE' | 'COMPLETED' | 'POSTPONED' | 'NOT_PLAYED'>('COMPLETED');
   const [matchPublished, setMatchPublished] = useState(true);
   const [matchScheduledAt, setMatchScheduledAt] = useState('');
   const [matchFormat, setMatchFormat] = useState('BGMI Classic');
@@ -1133,6 +1133,7 @@ export function LeagueAdminConsole({
                   <option value="LIVE">LIVE</option>
                   <option value="COMPLETED">COMPLETED</option>
                   <option value="POSTPONED">POSTPONED</option>
+                  <option value="NOT_PLAYED">NOT PLAYED</option>
                 </select>
                 <button
                   type="button"

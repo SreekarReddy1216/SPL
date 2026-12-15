@@ -256,6 +256,7 @@ export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Exp
 
     const activeTour =
       full.tournaments.find((t) => t.published && t.status === 'LIVE') ??
+      full.tournaments.find((t) => t.published && t.status === 'COMPLETED') ??
       full.tournaments.find((t) => t.published) ??
       full.tournaments[0];
 
@@ -1154,7 +1155,7 @@ export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Exp
         db.prepare(`DELETE FROM match_player_performances WHERE match_id = ?`).run(id);
         db.prepare(`DELETE FROM mvp_awards WHERE match_id = ?`).run(id);
 
-        if (Array.isArray(performances) && performances.length > 0 && status !== 'UPCOMING') {
+        if (Array.isArray(performances) && performances.length > 0 && status !== 'UPCOMING' && status !== 'NOT_PLAYED') {
           const normInput = performances.map((p: any) => ({
             playerId: String(p.playerId),
             teamId: String(p.teamId),

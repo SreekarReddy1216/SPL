@@ -269,7 +269,7 @@ export function TeamComparisonSection({
                 <TrendingUp className="h-4 w-4 text-primary" /> Series Elimination Trajectory
               </h3>
               <p className="font-body text-xs text-on-surface-muted">
-                Match-to-match momentum curve across completed Bo9 rounds
+                Match-to-match momentum curve across completed series matches
               </p>
             </div>
             <span className="font-mono text-[10px] uppercase text-on-surface-muted">

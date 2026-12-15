@@ -189,7 +189,21 @@ export function AuctionsAndRostersView({
                   );
                 })}
 
-                {draftedRows.length === 0 && (
+                {draftedRows.length === 0 && !captainPlayer && (
+                  <div className="p-4">
+                    <StatusNotice
+                      variant="empty"
+                      compact
+                      title={tour?.status === 'UPCOMING' ? 'Captain & Roster Pending' : 'No Players Assigned'}
+                      description={
+                        tour?.status === 'UPCOMING'
+                          ? 'Active roster is empty and captain is TO BE SELECTED. Season 2 auction has not started yet.'
+                          : 'No active drafted players or captain assigned to this squad.'
+                      }
+                    />
+                  </div>
+                )}
+                {draftedRows.length === 0 && captainPlayer && (
                   <div className="p-4">
                     <StatusNotice
                       variant="empty"

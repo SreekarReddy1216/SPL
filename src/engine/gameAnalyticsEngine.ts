@@ -815,6 +815,7 @@ export function computeSeriesOverview(state: GameAnalyticsState): SeriesOverview
   const completedMatches = getOfficialCompletedMatches(state);
   const postponedMatches = state.matches.filter((m) => m.status === 'POSTPONED').length;
   const upcomingMatches = state.matches.filter((m) => m.status === 'UPCOMING').length;
+  const notPlayedMatches = state.matches.filter((m) => m.status === 'NOT_PLAYED').length;
 
   const aceWins = completedMatches.filter((m) => m.winnerId === 'ace').length;
   const intrepidWins = completedMatches.filter((m) => m.winnerId === 'intrepid').length;
@@ -866,7 +867,10 @@ export function computeSeriesOverview(state: GameAnalyticsState): SeriesOverview
     completedMatches: completedMatches.length,
     postponedMatches,
     upcomingMatches,
-    remainingMatches: state.totalMatches - completedMatches.length,
+    notPlayedMatches,
+    remainingMatches: championTeamId
+      ? 0
+      : Math.max(0, state.totalMatches - completedMatches.length - notPlayedMatches),
     totalMatches: state.totalMatches,
     winsToChampionship: state.winsToChampionship,
     championTeamId,

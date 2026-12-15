@@ -14,12 +14,12 @@ export interface IgnResolutionResult {
   playerId: string | null;
   playerName: string | null;
   canonicalIgn: string | null;
-  matchType: 'exact' | 'case_insensitive' | 'verified_alias' | 'unmatched';
+  matchType: 'exact' | 'case_insensitive' | 'verified_alias' | 'verified_name' | 'unmatched';
 }
 
 export interface ImportedScreenshotPlayerRow {
   inputIgn: string;
-  eliminations: number;
+  eliminations: number | null;
   assists: number | null;
   survivalTimeSeconds?: number | null;
   timesEliminated?: number | null;
@@ -139,6 +139,33 @@ export function resolvePlayerByIgn(
     canonicalIgn: null,
     matchType: 'unmatched',
   };
+}
+
+/**
+ * Resolves either screenshot BGMI IGN or organizer-supplied verified player name
+ * (used when screenshot rows are supplemented by organizer name-based tallies).
+ */
+export function resolvePlayerByIgnOrName(
+  players: IgnMatchCandidate[],
+  rawIdentifier: string
+): IgnResolutionResult {
+  const byIgn = resolvePlayerByIgn(players, rawIdentifier);
+  if (byIgn.matched) return byIgn;
+
+  const key = normalizeIgnKey(rawIdentifier);
+  const byName = players.find((p) => normalizeIgnKey(p.name) === key);
+  if (byName) {
+    return {
+      matched: true,
+      inputIgn: rawIdentifier,
+      playerId: byName.id,
+      playerName: byName.name,
+      canonicalIgn: byName.ign,
+      matchType: 'verified_name',
+    };
+  }
+
+  return byIgn;
 }
 
 export const SEASON1_MATCH3_NOTES =
@@ -606,4 +633,456 @@ export function applySreekarMatch3And4Mvps(
   );
 
   return { updatedValuations: syncRes.updatedCount };
+}
+
+export const SEASON1_MATCH5_NOTES =
+  'CHAMPIONSHIP CLINCHER: Team Ace won Match 5 to capture Season 1 (Best of 7, Final 4–1). Official Match MVP: Sai (TAxKaBooM) — 11 eliminations. Match 5 damage telemetry is unavailable (never estimated); Daddy Manish eliminations partially obscured in source screenshot (stored as N/A).';
+
+export const SEASON1_MATCH5_SCREENSHOT_ROWS: readonly ImportedScreenshotPlayerRow[] = [
+  // Team Ace (Screenshot rows)
+  { inputIgn: 'TAxKabooM', eliminations: 11, assists: null, damageDealt: null },
+  { inputIgn: 'Daddy Prashu', eliminations: 5, assists: null, damageDealt: null },
+  { inputIgn: 'Shadryx Playz', eliminations: 9, assists: null, damageDealt: null },
+  { inputIgn: 'TAxUNBID', eliminations: 9, assists: null, damageDealt: null },
+  { inputIgn: 'OGxVanSH', eliminations: 10, assists: null, damageDealt: null },
+  // INTREPID ESPORTS (Screenshot + organizer-supplied counts; Daddy Manish obscured -> null)
+  { inputIgn: 'TAxAjuu', eliminations: 6, assists: null, damageDealt: null },
+  { inputIgn: 'Deepak', eliminations: 4, assists: null, damageDealt: null },
+  { inputIgn: 'Ankur', eliminations: 6, assists: null, damageDealt: null },
+  { inputIgn: 'Harsh', eliminations: 7, assists: null, damageDealt: null },
+  { inputIgn: 'Daddy Manish', eliminations: null, assists: null, damageDealt: null },
+] as const;
+
+export interface Match5ChampionshipSummary extends Match4ImportSummary {
+  unavailableStatIgns: string[];
+  matchesMarkedNotPlayed: number[];
+}
+
+/**
+ * Finalizes Season 1 with Match 5 (Team Ace victory, 4–1 Best-of-7 Champions),
+ * records Sai as Match 5 MVP (preserving Sreekar M1/M3/M4 and Harsh M2), marks
+ * Matches 6 & 7 as NOT_PLAYED (and prunes excess M8/M9 slots from legacy Bo9 setup),
+ * sets `tour_spl_s1` COMPLETED with championTeamId='ace' (never inventing Overall MVP),
+ * keeps Match 5 damage & obscured Daddy Manish kills as NULL, and recalculates
+ * the 4-factor market valuations.
+ */
+export function finalizeSeason1Match5AndChampionship(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+    triggerEvent?: string;
+    syncValuations?: boolean;
+  }
+): Match5ChampionshipSummary {
+  const now = options?.now ?? new Date().toISOString();
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 1 Championship Conclusion (v13)';
+  const triggerEvent = options?.triggerEvent ?? 'MATCH_5_CHAMPIONSHIP_COMPLETED';
+
+  const tourRow = db
+    .prepare(`SELECT id FROM tournaments WHERE id = 'tour_spl_s1'`)
+    .get() as { id: string } | undefined;
+  const match5 = db
+    .prepare(`SELECT id FROM matches WHERE id = 'match_s1_5' AND tournament_id = 'tour_spl_s1'`)
+    .get() as { id: string } | undefined;
+
+  if (!tourRow || !match5) {
+    return {
+      applied: false,
+      matchedCount: 0,
+      unmatchedIgns: [],
+      resolutions: [],
+      valuationsUpdated: 0,
+      duplicateIgnsIgnored: [],
+      unavailableStatIgns: [],
+      matchesMarkedNotPlayed: [],
+    };
+  }
+
+  const { rows: uniqueRows, duplicateIgnsIgnored } = deduplicateScreenshotRows(
+    SEASON1_MATCH5_SCREENSHOT_ROWS
+  );
+
+  const dbPlayers = db
+    .prepare(
+      `SELECT p.id, p.name, p.ign, r.team_id
+       FROM players p
+       JOIN tournament_rosters r ON r.player_id = p.id
+       WHERE r.tournament_id = 'tour_spl_s1'`
+    )
+    .all() as Array<{ id: string; name: string; ign: string; team_id: string }>;
+
+  const teamByPlayerId = new Map(dbPlayers.map((p) => [p.id, p.team_id]));
+  const seenPlayerIds = new Set<string>();
+  const resolutions: IgnResolutionResult[] = [];
+  const unmatchedIgns: string[] = [];
+  const unavailableStatIgns: string[] = [];
+
+  for (const row of uniqueRows) {
+    const res = resolvePlayerByIgnOrName(dbPlayers, row.inputIgn);
+    resolutions.push(res);
+    if (!res.matched || !res.playerId) {
+      unmatchedIgns.push(row.inputIgn);
+      continue;
+    }
+    if (seenPlayerIds.has(res.playerId)) {
+      throw new Error(`Duplicate identity resolved for player ${res.playerId} (${row.inputIgn}).`);
+    }
+    seenPlayerIds.add(res.playerId);
+    if (row.eliminations === null) {
+      unavailableStatIgns.push(row.inputIgn);
+    }
+  }
+
+  if (unmatchedIgns.length > 0) {
+    throw new Error(`Unmatched Match 5 player identifiers: ${unmatchedIgns.join(', ')}. Aborting import.`);
+  }
+
+  // 1. Conclude Tournament as Best of 7 COMPLETED with Team Ace as Champions (Overall MVP remains NULL if undeclared)
+  db.prepare(
+    `UPDATE tournaments
+     SET status = 'COMPLETED',
+         format = 'Best of 7 • First to 4 Wins',
+         total_matches = 7,
+         wins_to_championship = 4,
+         champion_team_id = 'ace',
+         end_date = '2026-12-16'
+     WHERE id = 'tour_spl_s1'`
+  ).run();
+
+  // 2. Record Match 5 as COMPLETED (Team Ace victory, Official MVP: Sai; Damage strictly NULL)
+  db.prepare(
+    `UPDATE matches
+     SET status = 'COMPLETED',
+         published = 1,
+         winner_team_id = 'ace',
+         scheduled_at = 'Day 2 • Match 5 (Championship)',
+         notes = ?
+     WHERE id = 'match_s1_5' AND tournament_id = 'tour_spl_s1'`
+  ).run(SEASON1_MATCH5_NOTES);
+
+  db.prepare(`DELETE FROM match_player_performances WHERE match_id = 'match_s1_5'`).run();
+  db.prepare(`DELETE FROM mvp_awards WHERE match_id = 'match_s1_5'`).run();
+  db.prepare(
+    `INSERT INTO mvp_awards (id, match_id, tournament_id, player_id, awarded_at)
+     VALUES ('mvp_s1_5_sai', 'match_s1_5', 'tour_spl_s1', 'player_sai', ?)`
+  ).run(now);
+
+  // Also ensure Matches 1..4 preserve exact official MVP awards (M1 Sreekar, M2 Harsh, M3 Sreekar, M4 Sreekar)
+  const ensureMvp = db.prepare(
+    `INSERT OR IGNORE INTO mvp_awards (id, match_id, tournament_id, player_id, awarded_at) VALUES (?, ?, 'tour_spl_s1', ?, ?)`
+  );
+  ensureMvp.run('mvp_s1_1_sreekar', 'match_s1_1', 'player_sreekar', now);
+  ensureMvp.run('mvp_s1_2_harsh', 'match_s1_2', 'player_harsh', now);
+  ensureMvp.run('mvp_s1_3_sreekar', 'match_s1_3', 'player_sreekar', now);
+  ensureMvp.run('mvp_s1_4_sreekar', 'match_s1_4', 'player_sreekar', now);
+
+  const perfInputs = uniqueRows.map((row, idx) => {
+    const res = resolutions[idx];
+    const playerId = res.playerId!;
+    const teamId = teamByPlayerId.get(playerId)!;
+    return {
+      playerId,
+      teamId,
+      eliminations: row.eliminations,
+      damageDealt: null,
+      damageTaken: null,
+      timesEliminated: null,
+      assists: null,
+      survivalTimeSeconds: null,
+      placementContribution: null,
+    };
+  });
+
+  const ratings = computeNormalizedMatchRatings(perfInputs, 'ace', 'COMPLETED', true);
+  const insPerf = db.prepare(
+    `INSERT INTO match_player_performances (
+      id, match_id, tournament_id, player_id, team_id,
+      eliminations, damage_dealt, damage_taken, times_eliminated,
+      assists, survival_time_seconds, placement_contribution,
+      match_rating, rating_status, recorded_at
+    ) VALUES (?, 'match_s1_5', 'tour_spl_s1', ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)`
+  );
+
+  for (const row of perfInputs) {
+    const ratingObj = ratings[row.playerId] ?? { score: null, status: 'PENDING' };
+    const perfId = `perf_m5_${row.playerId.replace(/^player_/, '')}`;
+    insPerf.run(perfId, row.playerId, row.teamId, row.eliminations, ratingObj.score, ratingObj.status, now);
+  }
+
+  // 3. Mark Matches 6 & 7 as NOT_PLAYED / NOT REQUIRED (never losses or forfeits), clear empty M8/M9 from legacy Bo9 layout
+  for (const mNum of [6, 7]) {
+    const mId = `match_s1_${mNum}`;
+    db.prepare(`DELETE FROM match_player_performances WHERE match_id = ?`).run(mId);
+    db.prepare(`DELETE FROM mvp_awards WHERE match_id = ?`).run(mId);
+    db.prepare(
+      `UPDATE matches
+       SET status = 'NOT_PLAYED',
+           published = 1,
+           winner_team_id = NULL,
+           scheduled_at = 'Not Required',
+           notes = 'NOT PLAYED / NOT REQUIRED — Series decided 4–1 in Best of 7 after Match 5.'
+       WHERE id = ? AND tournament_id = 'tour_spl_s1'`
+    ).run(mId);
+  }
+  db.prepare(`DELETE FROM matches WHERE id IN ('match_s1_8', 'match_s1_9') AND tournament_id = 'tour_spl_s1'`).run();
+
+  // 4. Recalculate 4-factor valuations (Damage, Assists, Survival strictly excluded)
+  let valuationsUpdated = 0;
+  if (options?.syncValuations !== false) {
+    const syncRes = syncAutoPublishedValuations(db, {
+      tournamentId: 'tour_spl_s1',
+      matchId: 'match_s1_5',
+      sourceType: 'AUTO_MATCH',
+      actorUserId,
+      actorName,
+      now,
+      triggerEvent,
+    });
+    valuationsUpdated = syncRes.updatedCount;
+  }
+
+  const aceElims = perfInputs.filter((p) => p.teamId === 'ace').reduce((s, p) => s + (p.eliminations ?? 0), 0);
+  const intElims = perfInputs.filter((p) => p.teamId === 'intrepid').reduce((s, p) => s + (p.eliminations ?? 0), 0);
+
+  db.prepare(
+    `INSERT INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_1_CHAMPIONSHIP_COMPLETED', 'tournament', 'tour_spl_s1', ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s1_final_${Date.now().toString(36)}`,
+    actorUserId,
+    actorName,
+    'Finalized SPL Season 1 (Best of 7): Team Ace Champions 4–1 vs INTREPID ESPORTS; Match 5 MVP Sai (11E); Matches 6–7 NOT_PLAYED.',
+    'Match 5 damage unavailable (kept NULL). Daddy Manish Match 5 row obscured in screenshot (eliminations NULL/N/A). Overall Tournament MVP not declared (kept NULL).',
+    JSON.stringify({
+      format: 'Best of 7',
+      championTeamId: 'ace',
+      runnerUpTeamId: 'intrepid',
+      seriesScore: { ace: 4, intrepid: 1 },
+      match5Totals: { aceElims, intRecordedElims: intElims, damageDealt: null },
+      matchesNotPlayed: [6, 7],
+      unavailableStatIgns,
+      unmatchedIgns: [],
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    matchedCount: resolutions.length,
+    unmatchedIgns: [],
+    resolutions,
+    valuationsUpdated,
+    duplicateIgnsIgnored,
+    unavailableStatIgns,
+    matchesMarkedNotPlayed: [6, 7],
+  };
+}
+
+export interface SeasonClosureAndPrepSummary {
+  applied: boolean;
+  valuationsUpdated: number;
+  releasedPlayerCount: number;
+  historicalCaptainCount: number;
+  season2Id: string;
+  season2AuctionId: string;
+  season2LotCount: number;
+}
+
+/**
+ * Official SPL Season 1 Closure + Season 2 Preparation:
+ * 1. Marks Season 1 COMPLETED (Champions: Team Ace 4–1 vs INTREPID, Overall MVP: Sreekar per official trophy poster).
+ * 2. Recalculates every Season 1 player's final market value anchored strictly on their ORIGINAL pre-auction base price (`X`),
+ *    never overwriting historical Season 1 auction purchase prices.
+ * 3. Closes active rosters: releases all players to FREE AGENT, clears active captain flags, marks old captain history rows HISTORICAL,
+ *    while preserving all Season 1 historical rosters and auction lots untouched.
+ * 4. Creates Season 2 (`tour_spl_s2`) as UPCOMING / NOT STARTED with empty rosters, unselected captains (`NULL`), pending schedule (`0` matches),
+ *    and an unstarted PENDING auction (`auc_spl_s2`) whose 10 lots carry forward Season 1 final market values as Season 2 opening base prices.
+ */
+export function closeSeasonOneAndPrepareSeasonTwo(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+  }
+): SeasonClosureAndPrepSummary {
+  const now = options?.now ?? new Date().toISOString();
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 1 Closure & Season 2 Prep (v14)';
+
+  const s1 = db
+    .prepare(`SELECT id FROM tournaments WHERE id = 'tour_spl_s1'`)
+    .get() as { id: string } | undefined;
+
+  if (!s1) {
+    return {
+      applied: false,
+      valuationsUpdated: 0,
+      releasedPlayerCount: 0,
+      historicalCaptainCount: 0,
+      season2Id: 'tour_spl_s2',
+      season2AuctionId: 'auc_spl_s2',
+      season2LotCount: 0,
+    };
+  }
+
+  // 1. Conclude Season 1 with official Champion (Team Ace 4–1) & Season 1 MVP (Sreekar)
+  db.prepare(
+    `UPDATE tournaments
+     SET status = 'COMPLETED',
+         format = 'Best of 7 • First to 4 Wins',
+         total_matches = 7,
+         wins_to_championship = 4,
+         champion_team_id = 'ace',
+         overall_mvp_player_id = 'player_sreekar',
+         end_date = '2026-12-16'
+     WHERE id = 'tour_spl_s1'`
+  ).run();
+
+  // 2. Recalculate Season 1 final market prices using ORIGINAL pre-auction base price (`X`)
+  // Supersede earlier purchase-anchored auto valuations while preserving complete audit history
+  db.prepare(
+    `UPDATE player_valuation_history
+     SET status = 'SUPERSEDED'
+     WHERE tournament_id = 'tour_spl_s1'
+       AND status = 'APPROVED'
+       AND source_type IN ('AUTO_MATCH', 'AUTO_RECALC')`
+  ).run();
+
+  const valSync = syncAutoPublishedValuations(db, {
+    tournamentId: 'tour_spl_s1',
+    matchId: 'match_s1_5',
+    sourceType: 'AUTO_RECALC',
+    actorUserId,
+    actorName,
+    now,
+    triggerEvent: 'SEASON_1_FINAL_CLOSURE_ORIGINAL_BASE',
+  });
+
+  // 3. Release every player to FREE AGENT & mark old captain roles HISTORICAL (without deleting Season 1 history!)
+  const releaseRes = db
+    .prepare(
+      `UPDATE players
+       SET active_team_id = NULL,
+           roster_status = 'FREE_AGENT',
+           is_active_captain = 0,
+           updated_at = ?`
+    )
+    .run(now);
+
+  const histCapRes = db
+    .prepare(
+      `UPDATE captain_history
+       SET status = 'HISTORICAL',
+           released_at = COALESCE(released_at, ?)
+       WHERE tournament_id = 'tour_spl_s1'`
+    )
+    .run(now);
+
+  // 4. Create Season 2 (`tour_spl_s2`) idempotently — UPCOMING, NOT STARTED, empty rosters, TBD captains, pending schedule
+  const s2Id = 'tour_spl_s2';
+  const existingS2 = db.prepare(`SELECT id FROM tournaments WHERE id = ?`).get(s2Id);
+  if (!existingS2) {
+    db.prepare(
+      `INSERT INTO tournaments (
+        id, name, season, game, format, start_date, end_date, status, published,
+        wins_to_championship, total_matches, default_purse_inr, max_drafted_per_team,
+        champion_team_id, overall_mvp_player_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'UPCOMING', 1, 4, 7, 1000000000, 4, NULL, NULL, '2026-12-16T00:00:00.000Z')`
+    ).run(
+      s2Id,
+      'SheraaAss Premier League — Season 2',
+      'Season 2',
+      'BGMI',
+      'Best of 7 • Schedule Pending',
+      'TBD',
+      'TBD'
+    );
+  }
+
+  // Ensure Season 2 franchise entries exist with NO active captains assigned (TO BE SELECTED) & 0 spent
+  const insS2Team = db.prepare(
+    `INSERT OR IGNORE INTO tournament_teams (id, tournament_id, team_id, captain_player_id, budget_inr, spent_inr)
+     VALUES (?, ?, ?, NULL, 1000000000, 0)`
+  );
+  insS2Team.run('tt_s2_ace', s2Id, 'ace');
+  insS2Team.run('tt_s2_intrepid', s2Id, 'intrepid');
+
+  // Ensure Season 2 active rosters and match schedule remain empty / pending
+  db.prepare(`DELETE FROM tournament_rosters WHERE tournament_id = ?`).run(s2Id);
+
+  // 5. Initialize Season 2 Opening Auction (`PENDING` / NOT STARTED) carrying forward Season 1 Final Market Prices
+  const aucS2Id = 'auc_spl_s2';
+  const existingAuc = db.prepare(`SELECT id FROM auctions WHERE id = ?`).get(aucS2Id);
+  if (!existingAuc) {
+    db.prepare(
+      `INSERT INTO auctions (id, tournament_id, name, status, created_at, completed_at)
+       VALUES (?, ?, 'Season 2 Player Auction (Not Started)', 'PENDING', '2026-12-16T00:00:00.000Z', NULL)`
+    ).run(aucS2Id, s2Id);
+  }
+
+  const allPlayers = db
+    .prepare(`SELECT id, current_base_price_inr FROM players ORDER BY current_base_price_inr DESC, name ASC`)
+    .all() as Array<{ id: string; current_base_price_inr: number }>;
+
+  const upsertS2Lot = db.prepare(
+    `INSERT INTO auction_lots (
+      id, auction_id, tournament_id, player_id, base_price_inr, status,
+      winning_team_id, purchased_by_captain_id, purchase_price_inr, method, notes, updated_at
+    ) VALUES (?, ?, ?, ?, ?, 'AVAILABLE', NULL, NULL, NULL, NULL, ?, ?)
+    ON CONFLICT(auction_id, player_id) DO UPDATE SET
+      base_price_inr = excluded.base_price_inr,
+      notes = excluded.notes,
+      updated_at = excluded.updated_at
+    WHERE status = 'AVAILABLE'`
+  );
+
+  for (const p of allPlayers) {
+    upsertS2Lot.run(
+      `lot_s2_${p.id}`,
+      aucS2Id,
+      s2Id,
+      p.id,
+      p.current_base_price_inr,
+      'Season 2 opening base price carried forward from Season 1 final market valuation (Original Base Anchor).',
+      now
+    );
+  }
+
+  db.prepare(
+    `INSERT INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_1_CLOSED_AND_SEASON_2_PREPARED', 'tournament', 'tour_spl_s1', ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s1_close_s2_${Date.now().toString(36)}`,
+    actorUserId,
+    actorName,
+    'Closed Season 1 (Team Ace 4–1, MVP Sreekar), revalued players from Original Base Price, released all 10 players to FREE AGENT, archived captain history, and created UPCOMING Season 2.',
+    'Complete Season 1 wrap-up and Season 2 pre-auction preparation preserving all historical records.',
+    JSON.stringify({
+      season1Status: 'COMPLETED',
+      overallMvpPlayerId: 'player_sreekar',
+      valuationAnchor: 'INITIAL_BASE_PRICE',
+      valuationsUpdated: valSync.updatedCount,
+      releasedFreeAgents: Number(releaseRes.changes ?? 0),
+      historicalCaptainsArchived: Number(histCapRes.changes ?? 0),
+      season2Id: s2Id,
+      season2Status: 'UPCOMING',
+      season2AuctionStatus: 'PENDING',
+      season2LotsPrepared: allPlayers.length,
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    valuationsUpdated: valSync.updatedCount,
+    releasedPlayerCount: Number(releaseRes.changes ?? 0),
+    historicalCaptainCount: Number(histCapRes.changes ?? 0),
+    season2Id: s2Id,
+    season2AuctionId: aucS2Id,
+    season2LotCount: allPlayers.length,
+  };
 }

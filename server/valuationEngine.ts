@@ -216,9 +216,11 @@ export interface FourFactorValuationContext {
 
 /**
  * Resolves the authoritative valuation anchor for each player within a tournament:
- * 1. Winning auction purchase price in this tournament (DRAFTED roster / SOLD lot > 0).
- * 2. Retained captain opening/base price for this tournament (explicit initial or prior-season market carryover).
- * 3. Explicit initial base price rule for un-auctioned / debut players (never invented).
+ * 1. Opening/base price at which the player entered this tournament (`auctionBasePriceInr` / `lot.basePriceInr`).
+ * 2. Explicit initial pre-Season-1 base price (`initialBasePriceInr`) if no lot/roster base price exists.
+ *
+ * Strictly uses the tournament's original opening base price (`X`), NEVER previous auction
+ * purchase prices (`purchasePriceInr`) and never compounding prior market deltas.
  */
 export function resolveTournamentValuationAnchors(params: {
   players: LeaguePlayer[];
@@ -230,29 +232,21 @@ export function resolveTournamentValuationAnchors(params: {
   const rosterByPlayer = new Map(
     rosters.filter((r) => r.tournamentId === tournamentId).map((r) => [r.playerId, r])
   );
-  const soldLotByPlayer = new Map(
+  const lotByPlayer = new Map(
     auctionLots
-      .filter(
-        (l) =>
-          l.tournamentId === tournamentId &&
-          l.status === 'SOLD' &&
-          l.purchasePriceInr !== null &&
-          l.purchasePriceInr > 0
-      )
+      .filter((l) => l.tournamentId === tournamentId)
       .map((l) => [l.playerId, l])
   );
 
   const anchors: Record<string, number> = {};
   for (const player of players) {
     const r = rosterByPlayer.get(player.id);
-    const sold = soldLotByPlayer.get(player.id);
+    const lot = lotByPlayer.get(player.id);
 
-    if (r && r.role === 'DRAFTED' && r.purchasePriceInr > 0) {
-      anchors[player.id] = r.purchasePriceInr;
-    } else if (sold && sold.purchasePriceInr !== null && sold.purchasePriceInr > 0) {
-      anchors[player.id] = sold.purchasePriceInr;
-    } else if (r && r.auctionBasePriceInr > 0) {
+    if (r && r.auctionBasePriceInr > 0) {
       anchors[player.id] = r.auctionBasePriceInr;
+    } else if (lot && lot.basePriceInr > 0) {
+      anchors[player.id] = lot.basePriceInr;
     } else {
       anchors[player.id] = player.initialBasePriceInr;
     }

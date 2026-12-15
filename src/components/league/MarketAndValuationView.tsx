@@ -531,20 +531,24 @@ export function MarketAndValuationView({
                   </div>
                   <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-outline pt-2 font-mono text-[11px] tabular-nums">
                     <div>
-                      <div className="text-[9px] text-on-surface-muted">PAID</div>
-                      <div className="text-sky-300">
-                        {item.role === 'CAPTAIN' ? 'Captain' : formatCroresShort(item.actualPurchasePriceInr)}
-                      </div>
+                      <div className="text-[9px] text-on-surface-muted">ORIG BASE</div>
+                      <div className="text-on-surface-muted">{formatCroresShort(item.auctionBasePriceInr)}</div>
                     </div>
                     <div>
                       <div className="text-[9px] text-on-surface-muted">MARKET</div>
                       <div className="font-bold text-gold">{formatCroresShort(item.currentBasePriceInr)}</div>
                     </div>
                     <div>
-                      <div className="text-[9px] text-on-surface-muted">ROI %</div>
-                      <div className={item.valuationDeltaPct !== null && item.valuationDeltaPct < 0 ? 'font-bold text-red-400' : 'font-bold text-emerald-400'}>
-                        {item.valuationDeltaPct !== null ? `${item.valuationDeltaPct >= 0 ? '+' : ''}${item.valuationDeltaPct}%` : '—'}
-                      </div>
+                      <div className="text-[9px] text-on-surface-muted">Δ VS BASE</div>
+                      {(() => {
+                        const lv = valuationsForTour.find((v) => v.playerId === item.player.id);
+                        const delta = lv ? lv.changePct : item.marketDeltaFromInitialPct;
+                        return (
+                          <div className={delta < 0 ? 'font-bold text-red-400' : delta > 0 ? 'font-bold text-emerald-400' : 'font-bold text-on-surface-muted'}>
+                            {delta > 0 ? `+${delta}%` : `${delta}%`}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </button>
@@ -557,10 +561,10 @@ export function MarketAndValuationView({
                   <tr className="border-b border-outline bg-surface text-[10px] uppercase text-on-surface-muted">
                     <th className="px-3 py-2.5">Player</th>
                     <th className="px-2 py-2.5 text-right">Prev Base</th>
-                    <th className="px-2 py-2.5 text-right">Base Price</th>
+                    <th className="px-2 py-2.5 text-right">Orig Base (X)</th>
                     <th className="px-2 py-2.5 text-right">Auction Paid</th>
-                    <th className="px-2 py-2.5 text-right">Current Market</th>
-                    <th className="px-2 py-2.5 text-right">Δ vs Paid</th>
+                    <th className="px-2 py-2.5 text-right">Final Market</th>
+                    <th className="px-2 py-2.5 text-right">Δ vs Orig Base</th>
                     <th className="px-2 py-2.5 text-right">Elims / MVPs</th>
                     <th className="px-2 py-2.5 text-right">Perf Score</th>
                     <th className="px-3 py-2.5">Status</th>
@@ -599,12 +603,16 @@ export function MarketAndValuationView({
                           {formatCroresShort(item.currentBasePriceInr)}
                         </td>
                         <td className="px-2 py-2.5 text-right font-bold">
-                          {item.valuationDeltaPct !== null ? (
-                            <span className={item.valuationDeltaPct >= 0 ? 'text-emerald-400' : 'text-red-400'}>
-                              {item.valuationDeltaPct >= 0 ? `+${item.valuationDeltaPct}%` : `${item.valuationDeltaPct}%`}
+                          {latestVal ? (
+                            <span className={latestVal.changePct > 0 ? 'text-emerald-400' : latestVal.changePct < 0 ? 'text-red-400' : 'text-on-surface-muted'}>
+                              {latestVal.changePct > 0 ? `+${latestVal.changePct}%` : `${latestVal.changePct}%`}
+                            </span>
+                          ) : item.marketDeltaFromInitialPct !== 0 ? (
+                            <span className={item.marketDeltaFromInitialPct > 0 ? 'text-emerald-400' : 'text-red-400'}>
+                              {item.marketDeltaFromInitialPct > 0 ? `+${item.marketDeltaFromInitialPct}%` : `${item.marketDeltaFromInitialPct}%`}
                             </span>
                           ) : (
-                            <span className="text-on-surface-muted">—</span>
+                            <span className="text-on-surface-muted">0%</span>
                           )}
                         </td>
                         <td className="px-2 py-2.5 text-right text-on-surface">

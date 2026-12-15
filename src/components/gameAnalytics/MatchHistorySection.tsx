@@ -15,7 +15,7 @@ export function MatchHistorySection({
   onDownloadCsv,
 }: MatchHistorySectionProps) {
   const historyItems = [...summaries]
-    .filter((s) => s.match.status !== 'UPCOMING')
+    .filter((s) => s.match.status === 'COMPLETED' || s.match.status === 'POSTPONED')
     .sort((a, b) => b.match.matchNumber - a.match.matchNumber);
 
   return (

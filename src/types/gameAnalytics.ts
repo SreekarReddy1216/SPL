@@ -1,6 +1,6 @@
 export type GameTeamId = 'ace' | 'intrepid';
 
-export type GameMatchStatus = 'COMPLETED' | 'POSTPONED' | 'UPCOMING';
+export type GameMatchStatus = 'COMPLETED' | 'POSTPONED' | 'UPCOMING' | 'NOT_PLAYED';
 
 export type RatingCategory =
   | 'Elite'
@@ -251,6 +251,7 @@ export interface SeriesOverview {
   completedMatches: number;
   postponedMatches: number;
   upcomingMatches: number;
+  notPlayedMatches?: number;
   remainingMatches: number;
   totalMatches: number;
   winsToChampionship: number;

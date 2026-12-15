@@ -632,7 +632,10 @@ export function buildCanonicalTournamentComputed(
       completedMatches: completedMatches.length,
       postponedMatches,
       upcomingMatches,
-      remainingMatches: Math.max(0, totalExpected - completedMatches.length),
+      remainingMatches:
+        tour?.status === 'COMPLETED' || tour?.championTeamId
+          ? 0
+          : Math.max(0, totalExpected - completedMatches.length),
       totalEliminations,
       totalDamageDealt: dmgVals.length > 0 ? dmgVals.reduce((a, b) => a + b, 0) : null,
     },

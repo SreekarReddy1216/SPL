@@ -30,6 +30,8 @@ import {
   applySeason1Match3Result,
   applySeason1Match4Result,
   applySreekarMatch3And4Mvps,
+  closeSeasonOneAndPrepareSeasonTwo,
+  finalizeSeason1Match5AndChampionship,
 } from './matchImport';
 import {
   calculatePostMatchValuationProposals,
@@ -38,7 +40,7 @@ import {
 } from './valuationEngine';
 
 const CR = 10_000_000; // ₹1 Crore = 10,000,000 INR
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 14;
 
 const SEASON1_SCREENSHOT_ALLOCATIONS = [
   { id: 'player_ankur', team: 'intrepid', base: 25 * CR, price: 44 * CR, method: 'NORMAL_SOLD' },
@@ -121,6 +123,9 @@ export function initializeSchema(db: DatabaseSync): void {
       tier_label TEXT NOT NULL CHECK (tier_label IN ('ELITE', 'PRO', 'UNDERGODS', 'CAPTAIN')),
       initial_base_price_inr INTEGER NOT NULL CHECK (initial_base_price_inr >= 0),
       current_base_price_inr INTEGER NOT NULL CHECK (current_base_price_inr >= 0),
+      active_team_id TEXT,
+      roster_status TEXT NOT NULL DEFAULT 'FREE_AGENT' CHECK (roster_status IN ('FREE_AGENT', 'ASSIGNED', 'CAPTAIN')),
+      is_active_captain INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -175,6 +180,8 @@ export function initializeSchema(db: DatabaseSync): void {
       player_id TEXT NOT NULL,
       assigned_at TEXT NOT NULL,
       notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'HISTORICAL')),
+      released_at TEXT,
       FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
       FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE RESTRICT,
       FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT
@@ -235,7 +242,7 @@ export function initializeSchema(db: DatabaseSync): void {
       day INTEGER NOT NULL,
       scheduled_at TEXT NOT NULL,
       format TEXT NOT NULL DEFAULT 'BGMI Match',
-      status TEXT NOT NULL CHECK (status IN ('UPCOMING', 'LIVE', 'COMPLETED', 'POSTPONED')),
+      status TEXT NOT NULL CHECK (status IN ('UPCOMING', 'LIVE', 'COMPLETED', 'POSTPONED', 'NOT_PLAYED')),
       published INTEGER NOT NULL DEFAULT 1,
       team_a_id TEXT NOT NULL,
       team_b_id TEXT NOT NULL,
@@ -862,6 +869,46 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
         });
       },
     },
+    {
+      version: 13,
+      name: 'finalize_season1_match5_and_bo7_championship',
+      up: () => {
+        finalizeSeason1Match5AndChampionship(db, {
+          actorUserId: 'system',
+          actorName: 'Season 1 Championship Conclusion (v13)',
+          triggerEvent: 'MIGRATION_V13_MATCH_5_CHAMPIONSHIP',
+          syncValuations: true,
+        });
+      },
+    },
+    {
+      version: 14,
+      name: 'close_season1_revalue_and_prepare_season2',
+      up: () => {
+        const pCols = (db.prepare(`PRAGMA table_info(players)`).all() as any[]).map((c) => c.name);
+        if (!pCols.includes('active_team_id')) {
+          db.exec(`ALTER TABLE players ADD COLUMN active_team_id TEXT`);
+        }
+        if (!pCols.includes('roster_status')) {
+          db.exec(`ALTER TABLE players ADD COLUMN roster_status TEXT NOT NULL DEFAULT 'FREE_AGENT'`);
+        }
+        if (!pCols.includes('is_active_captain')) {
+          db.exec(`ALTER TABLE players ADD COLUMN is_active_captain INTEGER NOT NULL DEFAULT 0`);
+        }
+        const chCols = (db.prepare(`PRAGMA table_info(captain_history)`).all() as any[]).map((c) => c.name);
+        if (!chCols.includes('status')) {
+          db.exec(`ALTER TABLE captain_history ADD COLUMN status TEXT NOT NULL DEFAULT 'HISTORICAL'`);
+        }
+        if (!chCols.includes('released_at')) {
+          db.exec(`ALTER TABLE captain_history ADD COLUMN released_at TEXT`);
+        }
+
+        closeSeasonOneAndPrepareSeasonTwo(db, {
+          actorUserId: 'system',
+          actorName: 'Season 1 Closure & Season 2 Prep (v14)',
+        });
+      },
+    },
   ];
 
   const applied = new Set(getAppliedMigrations(db).map((m) => m.version));
@@ -888,6 +935,57 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
       } catch (err) {
         console.warn('Pre-migration SQLite snapshot warning:', err);
       }
+    }
+  }
+
+  // Upgrade matches CHECK constraint to allow 'NOT_PLAYED' outside foreign-key cascades before transactions run
+  const matchesSql = (
+    db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'matches'`).get() as
+      | { sql?: string }
+      | undefined
+  )?.sql;
+  if (matchesSql && !matchesSql.includes("'NOT_PLAYED'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      withTransaction(db, () => {
+        db.exec(`
+          CREATE TABLE matches_v13 (
+            id TEXT PRIMARY KEY,
+            tournament_id TEXT NOT NULL,
+            match_number INTEGER NOT NULL,
+            day INTEGER NOT NULL,
+            scheduled_at TEXT NOT NULL,
+            format TEXT NOT NULL DEFAULT 'BGMI Match',
+            status TEXT NOT NULL CHECK (status IN ('UPCOMING', 'LIVE', 'COMPLETED', 'POSTPONED', 'NOT_PLAYED')),
+            published INTEGER NOT NULL DEFAULT 1,
+            team_a_id TEXT NOT NULL,
+            team_b_id TEXT NOT NULL,
+            winner_team_id TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            screenshots_json TEXT NOT NULL DEFAULT '[]',
+            UNIQUE (tournament_id, match_number),
+            FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+            FOREIGN KEY (team_a_id) REFERENCES teams(id) ON DELETE RESTRICT,
+            FOREIGN KEY (team_b_id) REFERENCES teams(id) ON DELETE RESTRICT,
+            FOREIGN KEY (winner_team_id) REFERENCES teams(id) ON DELETE SET NULL
+          );
+          INSERT INTO matches_v13 (
+            id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes, screenshots_json
+          )
+          SELECT
+            id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes, screenshots_json
+          FROM matches;
+          DROP TABLE matches;
+          ALTER TABLE matches_v13 RENAME TO matches;
+          CREATE INDEX IF NOT EXISTS idx_matches_tournament ON matches(tournament_id);
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+    const fkIssues = db.prepare(`PRAGMA foreign_key_check`).all() as any[];
+    if (fkIssues.length > 0) {
+      throw new Error(`Foreign-key check failed after rebuilding matches table: ${JSON.stringify(fkIssues)}`);
     }
   }
 
@@ -918,6 +1016,57 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
   const now = '2026-12-14T12:00:00.000Z';
   const adminPassword =
     process.env.ADMIN_PASSWORD || process.env.SAPL_ADMIN_PASSWORD || 'SAPL@2026';
+
+  // Upgrade matches CHECK constraint to allow 'NOT_PLAYED' outside foreign-key cascades before transactions run
+  const matchesSql = (
+    db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'matches'`).get() as
+      | { sql?: string }
+      | undefined
+  )?.sql;
+  if (matchesSql && !matchesSql.includes("'NOT_PLAYED'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      withTransaction(db, () => {
+        db.exec(`
+          CREATE TABLE matches_v13 (
+            id TEXT PRIMARY KEY,
+            tournament_id TEXT NOT NULL,
+            match_number INTEGER NOT NULL,
+            day INTEGER NOT NULL,
+            scheduled_at TEXT NOT NULL,
+            format TEXT NOT NULL DEFAULT 'BGMI Match',
+            status TEXT NOT NULL CHECK (status IN ('UPCOMING', 'LIVE', 'COMPLETED', 'POSTPONED', 'NOT_PLAYED')),
+            published INTEGER NOT NULL DEFAULT 1,
+            team_a_id TEXT NOT NULL,
+            team_b_id TEXT NOT NULL,
+            winner_team_id TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            screenshots_json TEXT NOT NULL DEFAULT '[]',
+            UNIQUE (tournament_id, match_number),
+            FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+            FOREIGN KEY (team_a_id) REFERENCES teams(id) ON DELETE RESTRICT,
+            FOREIGN KEY (team_b_id) REFERENCES teams(id) ON DELETE RESTRICT,
+            FOREIGN KEY (winner_team_id) REFERENCES teams(id) ON DELETE SET NULL
+          );
+          INSERT INTO matches_v13 (
+            id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes, screenshots_json
+          )
+          SELECT
+            id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes, screenshots_json
+          FROM matches;
+          DROP TABLE matches;
+          ALTER TABLE matches_v13 RENAME TO matches;
+          CREATE INDEX IF NOT EXISTS idx_matches_tournament ON matches(tournament_id);
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+    const fkIssues = db.prepare(`PRAGMA foreign_key_check`).all() as any[];
+    if (fkIssues.length > 0) {
+      throw new Error(`Foreign-key check failed after rebuilding matches table: ${JSON.stringify(fkIssues)}`);
+    }
+  }
 
   withTransaction(db, () => {
     // 1. Seed Users (RBAC)
@@ -972,17 +1121,17 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       'SheraaAss Premier League — Team Ace vs INTREPID ESPORTS',
       'Season 1',
       'BGMI',
-      'Best of 9 • First to 5 Wins',
+      'Best of 7 • First to 4 Wins',
       '2026-12-13',
-      '2026-12-15',
-      'LIVE',
+      '2026-12-16',
+      'COMPLETED',
       1,
-      5,
-      9,
+      4,
+      7,
       100 * CR,
       4,
-      null,
-      null,
+      'ace',
+      'player_sreekar',
       now
     );
 
@@ -1106,14 +1255,14 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
     }
     insertMvp.run('mvp_s1_2_harsh', 'match_s1_2', tourId, 'player_harsh', now);
 
-    // Match 3 Postponed + Matches 4..9 Upcoming
+    // Match 3..7 placeholders updated via canonical Match 3, Match 4 & Match 5 importers
     insertMatch.run('match_s1_3', tourId, 3, 1, 'Rescheduled', 'POSTPONED', 1, 'ace', 'intrepid', null, 'Postponed due to internet issues; rescheduled for next day.', '[]');
-    for (let n = 4; n <= 9; n++) {
+    for (let n = 4; n <= 7; n++) {
       const day = n <= 6 ? 2 : 3;
       insertMatch.run(`match_s1_${n}`, tourId, n, day, `Day ${day}`, 'UPCOMING', 1, 'ace', 'intrepid', null, '', '[]');
     }
 
-    // Apply verified Match 3 & Match 4 results (Team Ace 3–1 series lead; 10 screenshot records each via IGN match)
+    // Apply verified Match 3, Match 4 & Match 5 Championship results (Team Ace 4–1 Champions; M6–M7 NOT_PLAYED)
     applySeason1Match3Result(db, {
       actorUserId: 'system',
       actorName: 'Season 1 Seed (Match 3)',
@@ -1128,8 +1277,22 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       triggerEvent: 'SEED_POST_MATCH_4',
       syncValuations: false,
     });
+    finalizeSeason1Match5AndChampionship(db, {
+      actorUserId: 'system',
+      actorName: 'Season 1 Seed (Match 5 Championship)',
+      now: '2026-12-15T20:00:00.000Z',
+      triggerEvent: 'SEED_POST_MATCH_5',
+      syncValuations: false,
+    });
+    closeSeasonOneAndPrepareSeasonTwo(db, {
+      actorUserId: 'system',
+      actorName: 'Season 1 Seed Closure & Season 2 Prep',
+      now: '2026-12-15T20:05:00.000Z',
+    });
 
-    // 9. Automatically compute & publish Season 1 initial market valuations anchored to winning auction purchase prices
+    // Historical initial valuation anchor check already synchronized by closeSeasonOneAndPrepareSeasonTwo; skip duplicate pre-closure loop
+    if (false) {
+    // 9. Automatically compute & publish Season 1 initial market valuations
     const snap = getLeagueSnapshot(db, true);
     const completedS1 = snap.matches.filter((m) => m.tournamentId === tourId && m.status === 'COMPLETED');
     const s1Anchors = resolveTournamentValuationAnchors({
@@ -1144,7 +1307,7 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       allCompletedMatches: snap.matches,
       rosters: snap.rosters,
       auctionLots: snap.auctionLots,
-      triggerEvent: 'SEED_POST_MATCH_4',
+      triggerEvent: 'SEED_POST_MATCH_5',
     });
     const insertVal = db.prepare(
       `INSERT INTO player_valuation_history (id, player_id, tournament_id, match_id, old_base_price_inr, suggested_base_price_inr, final_base_price_inr, change_pct, performance_index, trend_direction, source_type, breakdown_json, status, reason, reviewed_by, created_at, reviewed_at)
@@ -1156,7 +1319,7 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
         `val_s1_init_${prop.playerId}`,
         prop.playerId,
         tourId,
-        'match_s1_4',
+        'match_s1_5',
         prop.oldBasePriceInr,
         prop.suggestedBasePriceInr,
         prop.suggestedBasePriceInr,
@@ -1169,6 +1332,7 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
         now
       );
       updPlayerMarket.run(prop.suggestedBasePriceInr, now, prop.playerId);
+    }
     }
 
     db.prepare(
@@ -1204,6 +1368,9 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     tierLabel: r.tier_label,
     initialBasePriceInr: r.initial_base_price_inr,
     currentBasePriceInr: r.current_base_price_inr,
+    activeTeamId: r.active_team_id ?? null,
+    rosterStatus: r.roster_status ?? 'FREE_AGENT',
+    isActiveCaptain: Boolean(r.is_active_captain),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }));
@@ -1257,6 +1424,8 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     playerId: r.player_id,
     assignedAt: r.assigned_at,
     notes: r.notes,
+    status: r.status === 'ACTIVE' ? 'ACTIVE' : 'HISTORICAL',
+    releasedAt: r.released_at ?? null,
   }));
 
   const auctions: AuctionSessionRecord[] = (
@@ -1447,6 +1616,7 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
 
   const activeTournament =
     tournaments.find((t) => t.status === 'LIVE' && t.published) ??
+    tournaments.find((t) => t.status === 'COMPLETED' && t.published) ??
     tournaments.find((t) => t.published) ??
     tournaments[0];
 

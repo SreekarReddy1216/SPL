@@ -188,6 +188,19 @@ export function createSeedMatches(): GameMatch[] {
     { playerId: 'player_deepak', eliminations: 10, damageDealt: 2299, timesEliminated: 8, damageTaken: 2544, assists: 10, survivalTimeSeconds: null, placementContribution: null },
   ];
 
+  const match5Stats: PlayerMatchStats[] = [
+    { playerId: 'player_vansh', eliminations: 10, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_prashanth', eliminations: 5, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_sreekar', eliminations: 9, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_arpit', eliminations: 9, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_sai', eliminations: 11, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_ajay', eliminations: 6, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_ankur', eliminations: 6, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_manish', eliminations: null, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_harsh', eliminations: 7, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+    { playerId: 'player_deepak', eliminations: 4, damageDealt: null, timesEliminated: null, damageTaken: null, assists: null, survivalTimeSeconds: null, placementContribution: null },
+  ];
+
   const matches: GameMatch[] = [
     {
       id: 'match_1',
@@ -199,7 +212,7 @@ export function createSeedMatches(): GameMatch[] {
       winnerId: 'ace',
       mvpPlayerIds: ['player_sreekar'],
       date: 'Day 1',
-      notes: 'Opening match of the Best of 9 series. Sreekar dominated with 16 eliminations and 3,718 damage.',
+      notes: 'Opening match of the series. Sreekar dominated with 16 eliminations and 3,718 damage.',
       screenshots: [],
       playerStats: match1Stats,
     },
@@ -245,21 +258,35 @@ export function createSeedMatches(): GameMatch[] {
       screenshots: [],
       playerStats: match4Stats,
     },
+    {
+      id: 'match_5',
+      matchNumber: 5,
+      day: 2,
+      scheduledDayLabel: 'Day 2 • Match 5 (Championship)',
+      status: 'COMPLETED',
+      published: true,
+      winnerId: 'ace',
+      mvpPlayerIds: ['player_sai'],
+      date: 'Day 2 • Match 5',
+      notes: 'CHAMPIONSHIP CLINCHER: Team Ace won Match 5 to capture Season 1 (Best of 7, Final 4–1). Official Match MVP: Sai (TAxKaBooM) — 11 eliminations. Match 5 damage telemetry is unavailable; Daddy Manish eliminations obscured in screenshot (stored as N/A).',
+      screenshots: [],
+      playerStats: match5Stats,
+    },
   ];
 
-  for (let n = 5; n <= 9; n++) {
+  for (let n = 6; n <= 7; n++) {
     const day = getDayForMatch(n);
     matches.push({
       id: `match_${n}`,
       matchNumber: n,
       day,
-      scheduledDayLabel: `Day ${day} • Match ${n}`,
-      status: 'UPCOMING',
+      scheduledDayLabel: `Not Required • Match ${n}`,
+      status: 'NOT_PLAYED',
       published: true,
       winnerId: null,
       mvpPlayerIds: [],
-      date: `Day ${day}`,
-      notes: '',
+      date: 'Not Required',
+      notes: 'NOT PLAYED / NOT REQUIRED — Series decided 4–1 in Best of 7 after Match 5.',
       screenshots: [],
       playerStats: createEmptyPlayerStats(),
     });
@@ -281,9 +308,9 @@ export function createInitialGameAnalyticsState(): GameAnalyticsState {
     schemaVersion: GAME_ANALYTICS_SCHEMA_VERSION,
     tournamentName: 'Team Ace vs INTREPID ESPORTS',
     gameTitle: 'BGMI',
-    formatLabel: 'Best of 9 • First to 5 Wins',
-    totalMatches: 9,
-    winsToChampionship: 5,
+    formatLabel: 'Best of 7 • First to 4 Wins',
+    totalMatches: 7,
+    winsToChampionship: 4,
     teams: structuredClone(OFFICIAL_TEAMS),
     players: structuredClone(OFFICIAL_PLAYERS),
     matches: createSeedMatches(),
@@ -311,7 +338,7 @@ export function normalizeGameAnalyticsState(raw: unknown): GameAnalyticsState {
   if (!raw || typeof raw !== 'object') return fallback;
 
   const candidate = raw as Partial<GameAnalyticsState>;
-  if (!Array.isArray(candidate.matches) || candidate.matches.length !== 9) {
+  if (!Array.isArray(candidate.matches) || (candidate.matches.length !== 7 && candidate.matches.length !== 9)) {
     return fallback;
   }
 
@@ -350,7 +377,10 @@ export function normalizeGameAnalyticsState(raw: unknown): GameAnalyticsState {
     if (!found) return seedMatch;
 
     const status =
-      found.status === 'COMPLETED' || found.status === 'POSTPONED' || found.status === 'UPCOMING'
+      found.status === 'COMPLETED' ||
+      found.status === 'POSTPONED' ||
+      found.status === 'UPCOMING' ||
+      found.status === 'NOT_PLAYED'
         ? found.status
         : seedMatch.status;
 

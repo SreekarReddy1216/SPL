@@ -3,7 +3,7 @@ export type UserRole = 'ADMIN' | 'VIEWER';
 export type TournamentStatus = 'UPCOMING' | 'LIVE' | 'COMPLETED' | 'ARCHIVED';
 export type AuctionSessionStatus = 'PENDING' | 'LIVE' | 'COMPLETED';
 export type LotStatus = 'AVAILABLE' | 'SOLD' | 'UNSOLD' | 'WITHDRAWN';
-export type LeagueMatchStatus = 'UPCOMING' | 'LIVE' | 'COMPLETED' | 'POSTPONED';
+export type LeagueMatchStatus = 'UPCOMING' | 'LIVE' | 'COMPLETED' | 'POSTPONED' | 'NOT_PLAYED';
 export type ValuationStatus = 'PENDING' | 'HOLD' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED';
 export type ValuationSourceType = 'AUTO_MATCH' | 'AUTO_RECALC' | 'MANUAL_OVERRIDE' | 'LEGACY';
 export type MarketTrend = 'RISING' | 'STABLE' | 'FALLING';
@@ -23,6 +23,9 @@ export interface LeaguePlayer {
   tierLabel: 'ELITE' | 'PRO' | 'UNDERGODS' | 'CAPTAIN';
   initialBasePriceInr: number;
   currentBasePriceInr: number;
+  activeTeamId?: string | null;
+  rosterStatus?: 'FREE_AGENT' | 'ASSIGNED' | 'CAPTAIN';
+  isActiveCaptain?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +73,8 @@ export interface CaptainHistoryRecord {
   playerId: string;
   assignedAt: string;
   notes: string;
+  status?: 'ACTIVE' | 'HISTORICAL';
+  releasedAt?: string | null;
 }
 
 export interface AuctionSessionRecord {

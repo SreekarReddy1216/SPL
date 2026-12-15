@@ -352,9 +352,9 @@ export function leagueSnapshotToGameAnalyticsState(
     schemaVersion: 2,
     tournamentName: tour?.name ?? 'SheraaAss Premier League',
     gameTitle: tour?.game || 'BGMI',
-    formatLabel: tour?.format || 'Best of 9',
-    totalMatches: tour?.totalMatches || 9,
-    winsToChampionship: tour?.winsToChampionship || 5,
+    formatLabel: tour?.format || 'Best of 7',
+    totalMatches: tour?.totalMatches || 7,
+    winsToChampionship: tour?.winsToChampionship || 4,
     teams: {
       ace: aceTeam
         ? { id: 'ace', name: aceTeam.name, shortName: aceTeam.shortName, accentHex: aceTeam.accentHex, logo: aceTeam.logo }
@@ -413,7 +413,9 @@ export function leagueSnapshotToGameAnalyticsState(
         ? 'COMPLETED'
         : m.status === 'POSTPONED'
           ? 'POSTPONED'
-          : 'UPCOMING';
+          : m.status === 'NOT_PLAYED'
+            ? 'NOT_PLAYED'
+            : 'UPCOMING';
     const day = (Math.min(3, Math.max(1, Number(m.day) || 1)) as 1 | 2 | 3);
     const winnerId: GameTeamId | null =
       m.winnerTeamId === 'ace' || m.winnerTeamId === 'intrepid' ? m.winnerTeamId : null;
