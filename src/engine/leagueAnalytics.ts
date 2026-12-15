@@ -379,8 +379,16 @@ export function computeTournamentLeaderboard(
 
   const rosters =
     tournamentId === 'ALL'
-      ? []
+      ? snapshot.rosters
       : snapshot.rosters.filter((r) => r.tournamentId === tournamentId);
+  const tourLots =
+    tournamentId === 'ALL'
+      ? snapshot.auctionLots
+      : snapshot.auctionLots.filter((l) => l.tournamentId === tournamentId);
+  const tourVals =
+    tournamentId === 'ALL'
+      ? snapshot.valuations
+      : snapshot.valuations.filter((v) => v.tournamentId === tournamentId);
 
   const rows = snapshot.players
     .map((player) => {
@@ -396,17 +404,48 @@ export function computeTournamentLeaderboard(
       const mvps = matches.filter((m) => m.mvpPlayerIds.includes(player.id)).length;
 
       const latestPerfTeam = playerPerfs[playerPerfs.length - 1]?.p.teamId;
-      const rosterTeam = rosters.find((r) => r.playerId === player.id)?.teamId;
-      const teamId = rosterTeam ?? latestPerfTeam ?? null;
+      const playerRosters = rosters.filter((r) => r.playerId === player.id);
+      const roster = playerRosters[playerRosters.length - 1] ?? null;
+      const soldLot =
+        tourLots.find((l) => l.playerId === player.id && l.status === 'SOLD') ??
+        tourLots.find((l) => l.playerId === player.id) ??
+        null;
+      const latestApprovedVal = tourVals.find(
+        (v) => v.playerId === player.id && v.status === 'APPROVED'
+      );
+
+      const teamId = roster?.teamId ?? latestPerfTeam ?? null;
       const teamName = teamId
         ? snapshot.teams.find((t) => t.id === teamId)?.shortName ?? teamId
         : 'Free Agent';
+
+      const basePriceInr =
+        roster?.auctionBasePriceInr ?? soldLot?.basePriceInr ?? player.initialBasePriceInr;
+      const auctionPriceInr =
+        roster?.role === 'DRAFTED' && roster.purchasePriceInr > 0
+          ? roster.purchasePriceInr
+          : soldLot?.status === 'SOLD' && soldLot.purchasePriceInr && soldLot.purchasePriceInr > 0
+            ? soldLot.purchasePriceInr
+            : null;
+      const currentMarketInr = player.currentBasePriceInr;
+      const anchorInr =
+        latestApprovedVal?.oldBasePriceInr ?? auctionPriceInr ?? basePriceInr;
+      const marketDeltaPct =
+        latestApprovedVal?.changePct ??
+        (anchorInr > 0
+          ? Number((((currentMarketInr - anchorInr) / anchorInr) * 100).toFixed(2))
+          : 0);
 
       return {
         rank: 0,
         player,
         teamId,
         teamName,
+        role: roster?.role ?? null,
+        basePriceInr,
+        auctionPriceInr,
+        currentMarketInr,
+        marketDeltaPct,
         matchesPlayed: playerPerfs.length,
         totalEliminations: elims.length > 0 ? elims.reduce((a, b) => a + b, 0) : null,
         totalDamageDealt: dmgs.length > 0 ? dmgs.reduce((a, b) => a + b, 0) : null,

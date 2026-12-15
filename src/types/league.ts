@@ -300,6 +300,11 @@ export interface TournamentLeaderboardRow {
   player: LeaguePlayer;
   teamId: string | null;
   teamName: string;
+  role: 'CAPTAIN' | 'DRAFTED' | null;
+  basePriceInr: number;
+  auctionPriceInr: number | null;
+  currentMarketInr: number;
+  marketDeltaPct: number;
   matchesPlayed: number;
   totalEliminations: number | null;
   totalDamageDealt: number | null;

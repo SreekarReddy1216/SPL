@@ -905,7 +905,34 @@ export function LeagueTournamentViews({
                     />
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums text-on-surface-muted">
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-outline/60 pt-2 font-mono text-[10px] tabular-nums">
+                    <div>
+                      <span className="block text-[9px] text-on-surface-muted">BASE</span>
+                      <strong className="text-on-surface-muted">{formatCroresShort(row.basePriceInr)}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-[9px] text-on-surface-muted">AUCTION</span>
+                      <strong className="text-sky-300">
+                        {row.auctionPriceInr !== null ? formatCroresShort(row.auctionPriceInr) : row.role === 'CAPTAIN' ? 'Captain' : '—'}
+                      </strong>
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-[9px] text-on-surface-muted">MARKET</span>
+                      <strong className="text-gold">{formatCroresShort(row.currentMarketInr)}</strong>{' '}
+                      <span
+                        className={`font-bold ${
+                          row.marketDeltaPct > 0
+                            ? 'text-emerald-400'
+                            : row.marketDeltaPct < 0
+                              ? 'text-red-400'
+                              : 'text-on-surface-muted'
+                        }`}
+                      >
+                        ({row.marketDeltaPct > 0 ? `+${row.marketDeltaPct}%` : `${row.marketDeltaPct}%`})
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums text-on-surface-muted">
                     <span>
                       Elims: <strong className="text-on-surface">{row.totalEliminations ?? 'N/A'}</strong>
                     </span>
@@ -914,9 +941,6 @@ export function LeagueTournamentViews({
                     </span>
                     <span>
                       MVPs: <strong className="text-gold">{row.mvpCount}</strong>
-                    </span>
-                    <span className="font-bold text-gold">
-                      {formatCroresShort(row.player.currentBasePriceInr)}
                     </span>
                   </div>
                 </button>
@@ -932,7 +956,10 @@ export function LeagueTournamentViews({
                       <th className="px-4 py-2.5">Rank</th>
                       <th className="px-3 py-2.5">Player</th>
                       <th className="px-3 py-2.5">Team</th>
-                      <th className="px-2 py-2.5 text-right">Market Value</th>
+                      <th className="px-2 py-2.5 text-right">Base Price</th>
+                      <th className="px-2 py-2.5 text-right">Auction Price</th>
+                      <th className="px-2 py-2.5 text-right">Current Market</th>
+                      <th className="px-2 py-2.5 text-right">Change %</th>
                       <th className="px-2 py-2.5 text-right">Matches</th>
                       <th className="px-2 py-2.5 text-right">Elims</th>
                       <th className="px-2 py-2.5 text-right">Total Dmg</th>
@@ -964,8 +991,33 @@ export function LeagueTournamentViews({
                           </div>
                         </td>
                         <td className="px-3 py-2.5 text-on-surface">{row.teamName}</td>
+                        <td className="px-2 py-2.5 text-right text-on-surface-muted">
+                          {formatCroresShort(row.basePriceInr)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-semibold text-sky-300">
+                          {row.auctionPriceInr !== null
+                            ? formatCroresShort(row.auctionPriceInr)
+                            : row.role === 'CAPTAIN'
+                              ? 'Captain'
+                              : '—'}
+                        </td>
                         <td className="px-2 py-2.5 text-right font-bold text-gold">
-                          {formatCroresShort(row.player.currentBasePriceInr)}
+                          {formatCroresShort(row.currentMarketInr)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right">
+                          <span
+                            className={`inline-block rounded-sm px-1.5 py-0.5 font-bold ${
+                              row.marketDeltaPct > 0
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : row.marketDeltaPct < 0
+                                  ? 'bg-red-500/15 text-red-400'
+                                  : 'bg-surface-secondary text-on-surface-muted'
+                            }`}
+                          >
+                            {row.marketDeltaPct > 0
+                              ? `+${row.marketDeltaPct}%`
+                              : `${row.marketDeltaPct}%`}
+                          </span>
                         </td>
                         <td className="px-2 py-2.5 text-right text-on-surface-muted">
                           {row.matchesPlayed}
