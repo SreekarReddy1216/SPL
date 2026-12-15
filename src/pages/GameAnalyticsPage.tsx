@@ -105,7 +105,7 @@ export function GameAnalyticsPage({
   return (
     <div className="space-y-8 pb-14">
       {/* Compact Sticky Sub-Navigation (7 Public Sections + Separate Private Admin Toggle) */}
-      <div className="sticky top-[68px] z-30 rounded-md border border-white/15 bg-[#0D0D10]/95 px-3 py-2 backdrop-blur-md">
+      <div className="sticky top-[57px] z-30 rounded-sm border border-outline bg-surface-secondary/95 px-3 py-2 backdrop-blur-sm">
         <div className="flex items-center justify-between gap-3">
           <nav
             aria-label="Game Analytics Sections"
@@ -118,10 +118,10 @@ export function GameAnalyticsPage({
                   key={item.id}
                   type="button"
                   onClick={() => scrollToSection(item.id)}
-                  className={`shrink-0 rounded px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+                  className={`shrink-0 rounded-sm px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
                     isActive
-                      ? 'bg-white text-black'
-                      : 'text-[#A0A0A0] hover:bg-white/10 hover:text-white'
+                      ? 'bg-primary text-on-primary'
+                      : 'text-on-surface-muted hover:bg-surface-card hover:text-on-surface'
                   }`}
                 >
                   {item.label}
@@ -134,10 +134,10 @@ export function GameAnalyticsPage({
           <button
             type="button"
             onClick={() => setAdminMode((prev) => !prev)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
               adminMode
-                ? 'border-primary bg-primary text-white'
-                : 'border-white/15 bg-white/5 text-[#A0A0A0] hover:border-primary/60 hover:text-white'
+                ? 'border-primary bg-primary text-on-primary'
+                : 'border-outline-strong bg-surface-card text-on-surface-muted hover:border-primary hover:text-on-surface'
             }`}
           >
             <ShieldAlert className="h-3.5 w-3.5" />

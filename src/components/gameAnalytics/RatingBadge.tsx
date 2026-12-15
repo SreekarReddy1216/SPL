@@ -40,8 +40,8 @@ export function getRatingColors(category: RatingCategory): {
     case 'Pending':
     default:
       return {
-        badge: 'border-white/15 bg-white/[0.04] text-[#A0A0A0]',
-        text: 'text-[#A0A0A0]',
+        badge: 'border-outline-strong bg-white/[0.04] text-on-surface-muted',
+        text: 'text-on-surface-muted',
       };
   }
 }

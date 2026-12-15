@@ -20,9 +20,9 @@ export function MatchHistorySection({
 
   return (
     <section id="ga-history" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-outline pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
             CHRONOLOGICAL TOURNAMENT FEED & EXPORTS
           </p>
           <h2 className="flex items-center gap-2 font-headline text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
@@ -34,28 +34,28 @@ export function MatchHistorySection({
           <button
             type="button"
             onClick={() => onDownloadCsv('matches')}
-            className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
+            className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
           >
             <Download className="h-3 w-3 text-primary" /> Matches CSV
           </button>
           <button
             type="button"
             onClick={() => onDownloadCsv('players')}
-            className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
+            className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
           >
             <Download className="h-3 w-3 text-primary" /> Players CSV
           </button>
           <button
             type="button"
             onClick={() => onDownloadCsv('leaderboard')}
-            className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
+            className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
           >
             <Download className="h-3 w-3 text-primary" /> Leaderboard CSV
           </button>
           <button
             type="button"
             onClick={() => onDownloadCsv('teams')}
-            className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
+            className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-white hover:border-white/40"
           >
             <Download className="h-3 w-3 text-primary" /> Teams CSV
           </button>
@@ -72,7 +72,7 @@ export function MatchHistorySection({
               key={item.match.id}
               type="button"
               onClick={() => onSelectMatch(item.match.id)}
-              className="flex w-full flex-col justify-between gap-3 rounded-md border border-white/10 bg-[#16161A] p-4 text-left transition hover:border-white/30 sm:flex-row sm:items-center"
+              className="flex w-full flex-col justify-between gap-3 rounded-sm border border-outline bg-surface-card p-4 text-left transition hover:border-white/30 sm:flex-row sm:items-center"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -95,12 +95,12 @@ export function MatchHistorySection({
                       ? `${state.teams[item.match.winnerId].name} WON`
                       : 'COMPLETED'}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#A0A0A0]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-on-surface-muted">
                     <Clock className="h-3 w-3" /> {item.match.date || `Day ${item.match.day}`}
                   </span>
                 </div>
                 {item.match.notes && (
-                  <p className="font-body text-sm text-[#A0A0A0]">{item.match.notes}</p>
+                  <p className="font-body text-sm text-on-surface-muted">{item.match.notes}</p>
                 )}
               </div>
 
@@ -108,13 +108,13 @@ export function MatchHistorySection({
                 {item.match.status === 'COMPLETED' ? (
                   <>
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">ELIMS (ACE – INT)</div>
+                      <div className="text-[10px] text-on-surface-muted">ELIMS (ACE – INT)</div>
                       <div className="text-sm font-bold text-white">
                         {item.aceEliminations ?? 'N/A'} – {item.intrepidEliminations ?? 'N/A'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">DAMAGE</div>
+                      <div className="text-[10px] text-on-surface-muted">DAMAGE</div>
                       <div className="text-sm font-bold text-white">
                         {item.totalDamageDealt !== null
                           ? item.totalDamageDealt.toLocaleString('en-IN')
@@ -122,7 +122,7 @@ export function MatchHistorySection({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">MVP</div>
+                      <div className="text-[10px] text-on-surface-muted">MVP</div>
                       <div className="flex items-center gap-1 font-bold text-gold">
                         {item.mvpPlayers.length > 0 ? (
                           <>
@@ -130,7 +130,7 @@ export function MatchHistorySection({
                             {item.mvpPlayers.map((p) => p.name).join(', ')}
                           </>
                         ) : (
-                          <span className="text-[#A0A0A0]">N/A</span>
+                          <span className="text-on-surface-muted">N/A</span>
                         )}
                       </div>
                     </div>

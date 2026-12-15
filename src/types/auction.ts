@@ -1,11 +1,17 @@
 export type ScreenRoute =
   | 'home'
+  | 'tournaments'
+  | 'auctions'
+  | 'matches'
+  | 'players'
+  | 'market'
+  | 'analytics'
+  | 'admin'
   | 'setup'
   | 'rankings'
   | 'selection'
   | 'arena'
   | 'rosters'
-  | 'analytics'
   | 'game-analytics'
   | 'results';
 

@@ -38,16 +38,16 @@ export function MatchCentreSection({
 
   return (
     <section id="ga-matches" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-outline pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
             MATCH CENTRE • NINE-MATCH SERIES
           </p>
           <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
             ALL 9 TOURNAMENT MATCHES & SCORECARDS
           </h2>
         </div>
-        <p className="font-mono text-xs text-[#A0A0A0]">
+        <p className="font-mono text-xs text-on-surface-muted">
           Select any match card to expand its full 10-player scorecard below
         </p>
       </div>
@@ -62,27 +62,27 @@ export function MatchCentreSection({
           const isIntrepidWin = isCompleted && match.winnerId === 'intrepid';
           const isSelected = selectedMatchId === match.id;
 
-          let badgeClasses = 'border-white/15 bg-white/5 text-[#A0A0A0]';
-          let borderClasses = 'border-white/10 hover:border-white/25 bg-[#16161A]';
+          let badgeClasses = 'border-outline-strong bg-white/5 text-on-surface-muted';
+          let borderClasses = 'border-outline hover:border-white/25 bg-surface-card';
           let topStrip = 'bg-white/10';
 
           if (isAceWin) {
             badgeClasses = 'border-ace/50 bg-ace/15 text-ace';
             borderClasses = isSelected
               ? 'border-ace bg-[#1A1523]'
-              : 'border-ace/35 hover:border-ace/75 bg-[#16161A]';
+              : 'border-ace/35 hover:border-ace/75 bg-surface-card';
             topStrip = 'bg-ace';
           } else if (isIntrepidWin) {
             badgeClasses = 'border-intrepid/50 bg-intrepid/15 text-intrepid';
             borderClasses = isSelected
               ? 'border-intrepid bg-[#221518]'
-              : 'border-intrepid/35 hover:border-intrepid/75 bg-[#16161A]';
+              : 'border-intrepid/35 hover:border-intrepid/75 bg-surface-card';
             topStrip = 'bg-intrepid';
           } else if (isPostponed) {
             badgeClasses = 'border-amber-400/50 bg-amber-500/15 text-amber-300';
             borderClasses = isSelected
               ? 'border-amber-400 bg-[#211B11]'
-              : 'border-amber-400/40 hover:border-amber-400/80 bg-[#16161A]';
+              : 'border-amber-400/40 hover:border-amber-400/80 bg-surface-card';
             topStrip = 'bg-amber-400';
           } else if (isSelected) {
             borderClasses = 'border-white/40 bg-[#1D1D22]';
@@ -93,13 +93,13 @@ export function MatchCentreSection({
               key={match.id}
               type="button"
               onClick={() => handleCardToggle(match.id)}
-              className={`group relative overflow-hidden rounded-md border p-4 text-left transition ${borderClasses}`}
+              className={`group relative overflow-hidden rounded-sm border p-4 text-left transition ${borderClasses}`}
             >
               <div className={`absolute inset-x-0 top-0 h-1 ${topStrip}`} />
 
               <div className="mt-1 flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-[#A0A0A0]">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-on-surface-muted">
                     {match.scheduledDayLabel}
                   </span>
                   <h3 className="font-headline text-2xl font-bold uppercase tracking-wide text-white">
@@ -117,13 +117,13 @@ export function MatchCentreSection({
               </div>
 
               {/* Ace vs INTREPID Strip */}
-              <div className="mt-3.5 grid grid-cols-3 items-center rounded border border-white/10 bg-black/45 p-2.5 text-center">
+              <div className="mt-3.5 grid grid-cols-3 items-center rounded border border-outline bg-black/45 p-2.5 text-center">
                 <div>
                   <div className="font-mono text-[10px] font-bold uppercase text-ace">TEAM ACE</div>
                   <div className="font-mono text-xl font-bold tabular-nums text-white">
                     {item.aceEliminations ?? 'N/A'}
                   </div>
-                  <div className="font-mono text-[10px] text-[#A0A0A0]">
+                  <div className="font-mono text-[10px] text-on-surface-muted">
                     {item.aceDamageDealt !== null
                       ? `${item.aceDamageDealt.toLocaleString('en-IN')} Dmg`
                       : 'Dmg N/A'}
@@ -131,7 +131,7 @@ export function MatchCentreSection({
                 </div>
 
                 <div className="flex flex-col items-center">
-                  <span className="font-mono text-[9px] uppercase text-[#A0A0A0]">WINNER</span>
+                  <span className="font-mono text-[9px] uppercase text-on-surface-muted">WINNER</span>
                   {match.winnerId ? (
                     <span
                       className={`mt-1 rounded border px-2 py-0.5 font-headline text-xs font-bold uppercase ${
@@ -143,7 +143,7 @@ export function MatchCentreSection({
                       {state.teams[match.winnerId].shortName}
                     </span>
                   ) : (
-                    <span className="mt-1 font-mono text-xs text-[#A0A0A0]">
+                    <span className="mt-1 font-mono text-xs text-on-surface-muted">
                       {isPostponed ? 'TBD' : '—'}
                     </span>
                   )}
@@ -156,7 +156,7 @@ export function MatchCentreSection({
                   <div className="font-mono text-xl font-bold tabular-nums text-white">
                     {item.intrepidEliminations ?? 'N/A'}
                   </div>
-                  <div className="font-mono text-[10px] text-[#A0A0A0]">
+                  <div className="font-mono text-[10px] text-on-surface-muted">
                     {item.intrepidDamageDealt !== null
                       ? `${item.intrepidDamageDealt.toLocaleString('en-IN')} Dmg`
                       : 'Dmg N/A'}
@@ -166,7 +166,7 @@ export function MatchCentreSection({
 
               {/* Card Stats Footer */}
               <div className="mt-3 space-y-1 font-mono text-xs">
-                <div className="flex items-center justify-between text-[#A0A0A0]">
+                <div className="flex items-center justify-between text-on-surface-muted">
                   <span>Total Elims / Damage:</span>
                   <span className="font-bold text-white">
                     {item.totalEliminations ?? 'N/A'} E /{' '}
@@ -175,7 +175,7 @@ export function MatchCentreSection({
                       : 'N/A'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[#A0A0A0]">
+                <div className="flex items-center justify-between text-on-surface-muted">
                   <span>Match MVP:</span>
                   {item.mvpPlayers.length > 0 ? (
                     <span className="inline-flex items-center gap-1 font-bold text-gold">
@@ -194,14 +194,14 @@ export function MatchCentreSection({
                 </div>
               )}
 
-              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5">
+              <div className="mt-3 flex items-center justify-between border-t border-outline pt-2.5">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/80 group-hover:text-white">
                   {isSelected ? 'Hide Detailed Scorecard' : 'View Detailed Scorecard'}
                 </span>
                 {isSelected ? (
                   <ChevronUp className="h-4 w-4 text-white" />
                 ) : (
-                  <ChevronDown className="h-4 w-4 text-[#A0A0A0] group-hover:text-white" />
+                  <ChevronDown className="h-4 w-4 text-on-surface-muted group-hover:text-white" />
                 )}
               </div>
             </button>
@@ -217,19 +217,19 @@ export function MatchCentreSection({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="rounded-md border border-white/20 bg-[#141418] p-4 sm:p-6"
+            className="rounded-sm border border-outline-strong bg-surface-card p-4 sm:p-6"
           >
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-outline pb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#A0A0A0]">
+                  <span className="rounded border border-outline-strong bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-on-surface-muted">
                     {activeSummary.match.scheduledDayLabel}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#A0A0A0]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-on-surface-muted">
                     <Calendar className="h-3.5 w-3.5" />
                     {activeSummary.match.date || 'Scheduled'}
                   </span>
-                  <span className="rounded border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] text-[#A0A0A0]">
+                  <span className="rounded border border-outline bg-black/50 px-2 py-0.5 font-mono text-[10px] text-on-surface-muted">
                     Rating Model {state.ratingConfig.algorithmVersion}
                   </span>
                 </div>
@@ -241,7 +241,7 @@ export function MatchCentreSection({
               <button
                 type="button"
                 onClick={() => onSelectMatch(null)}
-                className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs uppercase text-[#A0A0A0] hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-white/5 px-3 py-1.5 font-mono text-xs uppercase text-on-surface-muted hover:text-white"
               >
                 <X className="h-3.5 w-3.5" /> Close Scorecard
               </button>
@@ -249,21 +249,21 @@ export function MatchCentreSection({
 
             {/* Match Summary Metrics */}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">STATUS</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">STATUS</div>
                 <div className="mt-1 font-headline text-xl font-bold uppercase text-white">
                   {activeSummary.match.status}
                 </div>
               </div>
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">WINNER</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">WINNER</div>
                 <div
                   className={`mt-1 font-headline text-xl font-bold uppercase ${
                     activeSummary.match.winnerId === 'ace'
                       ? 'text-ace'
                       : activeSummary.match.winnerId === 'intrepid'
                       ? 'text-intrepid'
-                      : 'text-[#A0A0A0]'
+                      : 'text-on-surface-muted'
                   }`}
                 >
                   {activeSummary.match.winnerId
@@ -271,14 +271,14 @@ export function MatchCentreSection({
                     : 'N/A'}
                 </div>
               </div>
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">ELIM SCORE</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">ELIM SCORE</div>
                 <div className="mt-1 font-mono text-xl font-bold tabular-nums text-white">
                   {activeSummary.aceEliminations ?? 'N/A'} – {activeSummary.intrepidEliminations ?? 'N/A'}
                 </div>
               </div>
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">TEAM AVG RATING</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">TEAM AVG RATING</div>
                 <div className="mt-1 font-mono text-sm font-bold text-white">
                   <span className="text-ace">
                     {activeSummary.aceAvgRating !== null ? activeSummary.aceAvgRating.toFixed(1) : 'PENDING'}
@@ -302,7 +302,7 @@ export function MatchCentreSection({
             </div>
 
             {activeSummary.match.notes && (
-              <div className="mt-4 flex items-start gap-2 rounded border border-white/10 bg-black/40 p-3 font-body text-sm text-[#A0A0A0]">
+              <div className="mt-4 flex items-start gap-2 rounded border border-outline bg-black/40 p-3 font-body text-sm text-on-surface-muted">
                 <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <span>{activeSummary.match.notes}</span>
               </div>
@@ -325,7 +325,7 @@ export function MatchCentreSection({
                 return (
                   <div
                     key={teamId}
-                    className={`overflow-hidden rounded border bg-[#101013] ${
+                    className={`overflow-hidden rounded border bg-surface ${
                       teamId === 'ace' ? 'border-ace/40' : 'border-intrepid/40'
                     }`}
                   >
@@ -352,7 +352,7 @@ export function MatchCentreSection({
                     <div className="overflow-x-auto">
                       <table className="w-full text-left font-mono text-xs">
                         <thead>
-                          <tr className="border-b border-white/10 text-[10px] uppercase text-[#A0A0A0]">
+                          <tr className="border-b border-outline text-[10px] uppercase text-on-surface-muted">
                             <th className="px-3 py-2.5">Player</th>
                             <th className="px-2 py-2.5 text-right">Elims</th>
                             <th className="px-2 py-2.5 text-right">Dmg Dealt</th>
@@ -380,7 +380,7 @@ export function MatchCentreSection({
                                     <ResilientImage
                                       src={player.avatar}
                                       alt={player.name}
-                                      className="h-8 w-8 rounded border border-white/10 object-cover"
+                                      className="h-8 w-8 rounded border border-outline object-cover"
                                     />
                                     <div>
                                       <div className="flex items-center gap-1 font-sans text-xs font-bold text-white">
@@ -394,7 +394,7 @@ export function MatchCentreSection({
                                           </span>
                                         )}
                                       </div>
-                                      <div className="text-[10px] text-[#A0A0A0]">{player.ign}</div>
+                                      <div className="text-[10px] text-on-surface-muted">{player.ign}</div>
                                     </div>
                                   </div>
                                 </td>
@@ -406,15 +406,15 @@ export function MatchCentreSection({
                                     ? row.damageDealt.toLocaleString('en-IN')
                                     : 'N/A'}
                                 </td>
-                                <td className="px-2 py-2.5 text-right tabular-nums text-[#A0A0A0]">
+                                <td className="px-2 py-2.5 text-right tabular-nums text-on-surface-muted">
                                   {row?.timesEliminated ?? 'N/A'}
                                 </td>
-                                <td className="px-2 py-2.5 text-right tabular-nums text-[#A0A0A0]">
+                                <td className="px-2 py-2.5 text-right tabular-nums text-on-surface-muted">
                                   {row?.damageTaken !== null && row?.damageTaken !== undefined
                                     ? row.damageTaken.toLocaleString('en-IN')
                                     : 'N/A'}
                                 </td>
-                                <td className="px-2 py-2.5 text-right tabular-nums text-[#A0A0A0]">
+                                <td className="px-2 py-2.5 text-right tabular-nums text-on-surface-muted">
                                   {row?.assists ?? 'N/A'}
                                 </td>
                                 <td className="px-3 py-2.5 text-right">
@@ -426,7 +426,7 @@ export function MatchCentreSection({
                                       compact
                                     />
                                   ) : (
-                                    <span className="text-[#A0A0A0]">PENDING</span>
+                                    <span className="text-on-surface-muted">PENDING</span>
                                   )}
                                 </td>
                               </tr>
@@ -442,7 +442,7 @@ export function MatchCentreSection({
 
             {activeSummary.match.screenshots.length > 0 && (
               <div className="mt-5">
-                <h5 className="mb-2 flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[#A0A0A0]">
+                <h5 className="mb-2 flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-on-surface-muted">
                   <ImageIcon className="h-3.5 w-3.5" /> Official Match Screenshots
                 </h5>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -451,7 +451,7 @@ export function MatchCentreSection({
                       key={i}
                       src={src}
                       alt={`Match ${activeSummary.match.matchNumber} screenshot ${i + 1}`}
-                      className="max-h-64 w-full rounded border border-white/10 bg-black/60 object-contain"
+                      className="max-h-64 w-full rounded border border-outline bg-black/60 object-contain"
                     />
                   ))}
                 </div>

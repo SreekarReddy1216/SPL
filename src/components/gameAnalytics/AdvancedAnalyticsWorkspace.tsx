@@ -88,9 +88,9 @@ export function AdvancedAnalyticsWorkspace({
   return (
     <section id="ga-advanced" className="space-y-5">
       {/* Header & Interactive Filter Bar */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-outline pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
             ADVANCED ANALYTICS WORKSPACE
           </p>
           <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
@@ -103,7 +103,7 @@ export function AdvancedAnalyticsWorkspace({
             value={matchFilter}
             onChange={(e) => setMatchFilter(e.target.value)}
             aria-label="Filter analytics by match"
-            className="rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
+            className="rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
           >
             <option value="ALL">Match: All Completed ({completedMatches.length})</option>
             {completedMatches.map((m) => (
@@ -117,7 +117,7 @@ export function AdvancedAnalyticsWorkspace({
             value={teamFilter}
             onChange={(e) => setTeamFilter(e.target.value as 'ALL' | GameTeamId)}
             aria-label="Filter analytics by team"
-            className="rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
+            className="rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
           >
             <option value="ALL">Team: Both Franchises</option>
             <option value="ace">Team Ace</option>
@@ -128,7 +128,7 @@ export function AdvancedAnalyticsWorkspace({
             value={playerFilter}
             onChange={(e) => setPlayerFilter(e.target.value)}
             aria-label="Filter analytics by player"
-            className="rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
+            className="rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
           >
             <option value="ALL">Player: All 10</option>
             {state.players.map((p) => (
@@ -138,7 +138,7 @@ export function AdvancedAnalyticsWorkspace({
             ))}
           </select>
 
-          <div className="inline-flex rounded border border-white/15 bg-[#16161A] p-0.5">
+          <div className="inline-flex rounded border border-outline-strong bg-surface-card p-0.5">
             {(
               [
                 { id: 'ALL', label: 'All' },
@@ -155,7 +155,7 @@ export function AdvancedAnalyticsWorkspace({
                 className={`rounded px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition ${
                   metricFocus === tab.id
                     ? 'bg-white/15 text-white'
-                    : 'text-[#A0A0A0] hover:text-white'
+                    : 'text-on-surface-muted hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -167,13 +167,13 @@ export function AdvancedAnalyticsWorkspace({
 
       {/* 1. ELIMINATION ANALYTICS */}
       {showSection('ELIMS') && (
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
+        <div className="rounded-sm border border-outline bg-surface-card p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-outline pb-3">
             <div>
               <h3 className="flex items-center gap-2 font-headline text-xl font-bold uppercase text-white">
                 <BarChart3 className="h-4 w-4 text-primary" /> Elimination Analytics — Player Distribution
               </h3>
-              <p className="font-body text-xs text-[#A0A0A0]">
+              <p className="font-body text-xs text-on-surface-muted">
                 Cumulative eliminations per player ({matchFilter === 'ALL' ? `${advanced.elimSampleMatches} completed matches` : `Match ${matchFilter.replace('match_', '')}`}). Hover bars for exact values.
               </p>
             </div>
@@ -220,7 +220,7 @@ export function AdvancedAnalyticsWorkspace({
                 );
               })}
           </div>
-          <div className="mt-3 flex justify-between font-mono text-[10px] text-[#A0A0A0]">
+          <div className="mt-3 flex justify-between font-mono text-[10px] text-on-surface-muted">
             <span>Y-Axis: Players (Sorted by Eliminations)</span>
             <span>X-Axis: Eliminations (0 to {maxElim})</span>
           </div>
@@ -229,13 +229,13 @@ export function AdvancedAnalyticsWorkspace({
 
       {/* 2. DAMAGE ANALYTICS */}
       {showSection('DAMAGE') && (
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
+        <div className="rounded-sm border border-outline bg-surface-card p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-outline pb-3">
             <div>
               <h3 className="flex items-center gap-2 font-headline text-xl font-bold uppercase text-white">
                 <Zap className="h-4 w-4 text-sky-400" /> Damage Analytics — Dealt vs Damage Taken
               </h3>
-              <p className="font-body text-xs text-[#A0A0A0]">
+              <p className="font-body text-xs text-on-surface-muted">
                 Direct combat output vs incoming pressure ({advanced.damageSampleMatches} complete-telemetry match
                 {advanced.damageSampleMatches === 1 ? '' : 'es'} recorded; Match 2 damage remains N/A).
               </p>
@@ -264,7 +264,7 @@ export function AdvancedAnalyticsWorkspace({
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-sans font-bold text-white">
                           {row.player.name}{' '}
-                          <span className="font-mono text-[10px] text-[#A0A0A0]">
+                          <span className="font-mono text-[10px] text-on-surface-muted">
                             ({state.teams[row.player.teamId].shortName})
                           </span>
                         </span>
@@ -291,7 +291,7 @@ export function AdvancedAnalyticsWorkspace({
                 })}
             </div>
           ) : (
-            <div className="rounded border border-dashed border-white/15 bg-black/40 p-6 text-center font-mono text-xs text-[#A0A0A0]">
+            <div className="rounded border border-dashed border-outline-strong bg-black/40 p-6 text-center font-mono text-xs text-on-surface-muted">
               N/A — Damage telemetry has not yet been recorded for the selected filter.
             </div>
           )}
@@ -356,9 +356,9 @@ export function AdvancedAnalyticsWorkspace({
               return (
                 <div
                   key={card.label}
-                  className="rounded-md border border-white/10 bg-[#16161A] p-4"
+                  className="rounded-sm border border-outline bg-surface-card p-4"
                 >
-                  <div className="flex items-center justify-between text-[#A0A0A0]">
+                  <div className="flex items-center justify-between text-on-surface-muted">
                     <span className="font-mono text-[10px] uppercase tracking-wider">
                       {card.label}
                     </span>
@@ -369,18 +369,18 @@ export function AdvancedAnalyticsWorkspace({
                       <ResilientImage
                         src={card.player.player.avatar}
                         alt={card.player.player.name}
-                        className="h-12 w-12 rounded border border-white/15 object-cover object-top"
+                        className="h-12 w-12 rounded border border-outline-strong object-cover object-top"
                       />
                       <div className="min-w-0">
                         <div className="truncate font-headline text-xl font-bold uppercase text-white">
                           {card.player.player.name}
                         </div>
                         <div className="font-mono text-xs font-bold text-primary">{card.stat}</div>
-                        <div className="font-mono text-[10px] text-[#A0A0A0]">{card.sub}</div>
+                        <div className="font-mono text-[10px] text-on-surface-muted">{card.sub}</div>
                       </div>
                     </div>
                   ) : (
-                    <p className="mt-3 font-mono text-xs text-[#A0A0A0]">PENDING</p>
+                    <p className="mt-3 font-mono text-xs text-on-surface-muted">PENDING</p>
                   )}
                 </div>
               );
@@ -389,11 +389,11 @@ export function AdvancedAnalyticsWorkspace({
 
           {/* Rating Distribution + Official MVP Distribution */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
+            <div className="rounded-sm border border-outline bg-surface-card p-5">
               <h4 className="font-headline text-lg font-bold uppercase text-white">
                 Player Rating Comparison ({matchFilter === 'ALL' ? 'Tournament Avg' : `Match ${matchFilter.replace('match_', '')}`})
               </h4>
-              <p className="mb-3 font-body text-xs text-[#A0A0A0]">
+              <p className="mb-3 font-body text-xs text-on-surface-muted">
                 Ratings require {state.ratingConfig.minDataWeightPct}%+ telemetry coverage; Match 2 remains PENDING RATING until damage/survival stats arrive.
               </p>
               <div className="space-y-2">
@@ -413,7 +413,7 @@ export function AdvancedAnalyticsWorkspace({
                         <span className="font-sans text-xs font-bold text-white">
                           {p.player.name}
                         </span>
-                        <span className="font-mono text-[10px] text-[#A0A0A0]">
+                        <span className="font-mono text-[10px] text-on-surface-muted">
                           ({state.teams[p.player.teamId].shortName})
                         </span>
                       </div>
@@ -423,11 +423,11 @@ export function AdvancedAnalyticsWorkspace({
               </div>
             </div>
 
-            <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
+            <div className="rounded-sm border border-outline bg-surface-card p-5">
               <h4 className="flex items-center gap-2 font-headline text-lg font-bold uppercase text-white">
                 <Crown className="h-4 w-4 text-gold" /> Official Match MVP Distribution
               </h4>
-              <p className="mb-4 font-body text-xs text-[#A0A0A0]">
+              <p className="mb-4 font-body text-xs text-on-surface-muted">
                 Verified MVP awards across official completed matches
               </p>
 
@@ -448,7 +448,7 @@ export function AdvancedAnalyticsWorkspace({
                           <div className="font-headline text-lg font-bold uppercase text-white">
                             {entry.player.name}
                           </div>
-                          <div className="font-mono text-[10px] text-[#A0A0A0]">
+                          <div className="font-mono text-[10px] text-on-surface-muted">
                             {entry.player.ign} • {entry.teamName}
                           </div>
                         </div>
@@ -460,7 +460,7 @@ export function AdvancedAnalyticsWorkspace({
                   ))}
                 </div>
               ) : (
-                <p className="font-mono text-xs text-[#A0A0A0]">No MVP awards recorded yet.</p>
+                <p className="font-mono text-xs text-on-surface-muted">No MVP awards recorded yet.</p>
               )}
             </div>
           </div>
@@ -469,14 +469,14 @@ export function AdvancedAnalyticsWorkspace({
 
       {/* 4. TEAM ANALYTICS */}
       {showSection('TEAM') && (
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
-          <div className="mb-4 flex items-center gap-2 border-b border-white/10 pb-3">
+        <div className="rounded-sm border border-outline bg-surface-card p-5">
+          <div className="mb-4 flex items-center gap-2 border-b border-outline pb-3">
             <Shield className="h-4 w-4 text-primary" />
             <div>
               <h3 className="font-headline text-xl font-bold uppercase text-white">
                 Team Franchise Analytics Summary
               </h3>
-              <p className="font-body text-xs text-[#A0A0A0]">
+              <p className="font-body text-xs text-on-surface-muted">
                 Win rates, per-match scoring output, and average team performance ratings
               </p>
             </div>
@@ -507,25 +507,25 @@ export function AdvancedAnalyticsWorkspace({
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-3 font-mono text-xs sm:grid-cols-4">
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">RECORD</div>
+                      <div className="text-[10px] text-on-surface-muted">RECORD</div>
                       <div className="font-bold text-white">
                         {t.wins}W – {t.losses}L
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">AVG ELIMS</div>
+                      <div className="text-[10px] text-on-surface-muted">AVG ELIMS</div>
                       <div className="font-bold text-white">
                         {t.avgEliminationsPerMatch?.toFixed(1) ?? 'N/A'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">AVG RATING</div>
+                      <div className="text-[10px] text-on-surface-muted">AVG RATING</div>
                       <div className="font-bold text-white">
                         {t.avgRating !== null ? `${t.avgRating.toFixed(1)}/10` : 'PENDING'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#A0A0A0]">MVPs</div>
+                      <div className="text-[10px] text-on-surface-muted">MVPs</div>
                       <div className="font-bold text-gold">{t.mvpCount}</div>
                     </div>
                   </div>
@@ -533,7 +533,7 @@ export function AdvancedAnalyticsWorkspace({
               );
             })}
           </div>
-          <div className="mt-3 font-mono text-[10px] text-[#A0A0A0]">
+          <div className="mt-3 font-mono text-[10px] text-on-surface-muted">
             Completed matches analyzed: {summaries.filter((s) => s.match.status === 'COMPLETED' && s.match.published).length}/{state.totalMatches}
           </div>
         </div>

@@ -76,43 +76,18 @@ export function SeriesOverviewSection({
 
   return (
     <section id="ga-overview" className="space-y-5">
-      {/* CINEMATIC ESPORTS BROADCAST HEADER */}
-      <div className="relative overflow-hidden rounded-md border border-white/15 bg-[#0D0D10]">
-        {/* Broadcast Atmospheric Lighting & Grid Lines */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(125deg, rgba(168,85,247,0.16) 0%, rgba(13,13,16,0.92) 48%, rgba(239,68,68,0.16) 100%)',
-          }}
-        />
-        <div
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
-            backgroundSize: '44px 44px',
-          }}
-        />
-        {!prefersReduced && (
-          <motion.div
-            aria-hidden="true"
-            animate={{ opacity: [0.18, 0.35, 0.18], x: [-20, 20, -20] }}
-            transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-            className="pointer-events-none absolute -top-24 left-1/3 h-64 w-96 rounded-full bg-white/10 blur-3xl"
-          />
-        )}
-
+      {/* BROADCAST SERIES HEADER */}
+      <div className="broadcast-panel overflow-hidden">
         {/* Top Broadcast Bar */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-black/50 px-4 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline bg-surface-secondary px-4 py-2.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded border border-gold/50 bg-gold/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
               <Trophy className="h-3 w-3" /> {state.gameTitle} CHAMPIONSHIP SERIES
             </span>
-            <span className="rounded border border-white/15 bg-white/5 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-white">
+            <span className="rounded border border-outline-strong bg-white/5 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-white">
               BEST OF {overview.totalMatches}
             </span>
-            <span className="hidden font-mono text-[10px] uppercase tracking-wider text-[#A0A0A0] sm:inline">
+            <span className="hidden font-mono text-[10px] uppercase tracking-wider text-on-surface-muted sm:inline">
               3 Days • 3 Matches/Day • First to {overview.winsToChampionship} Wins
             </span>
           </div>
@@ -143,19 +118,22 @@ export function SeriesOverviewSection({
         </div>
 
         {/* Center Broadcast Matchup */}
-        <div className="relative z-10 p-5 sm:p-7">
-          <div className="mb-5 text-center">
-            <h1 className="font-headline text-3xl font-bold uppercase tracking-wider text-white sm:text-5xl">
+        <div className="p-5 sm:p-6">
+          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-outline pb-3">
+            <h1 className="font-headline text-2xl font-bold uppercase tracking-wide text-on-surface sm:text-4xl">
               {state.tournamentName}
             </h1>
-            <p className="mt-1 font-mono text-xs uppercase tracking-[0.22em] text-[#A0A0A0]">
-              OFFICIAL TOURNAMENT ANALYTICS & TELEMETRY PLATFORM
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-on-surface-muted">
+              OFFICIAL SERIES TELEMETRY
             </p>
           </div>
 
           <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-11">
             {/* TEAM ACE */}
-            <div className="flex flex-col justify-between rounded border border-ace/40 bg-[#14111A]/90 p-4 lg:col-span-4">
+            <div
+              className="flex flex-col justify-between rounded-sm border border-outline bg-surface-secondary p-4 lg:col-span-4"
+              style={{ borderTopWidth: '2px', borderTopColor: '#A855F7' }}
+            >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 items-center justify-center rounded border-2 border-ace bg-ace/20 font-headline text-2xl font-bold tracking-wider text-ace">
@@ -174,14 +152,14 @@ export function SeriesOverviewSection({
                   <div className="font-mono text-4xl font-bold tabular-nums text-ace">
                     {overview.aceWins}
                   </div>
-                  <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <div className="font-mono text-[10px] uppercase text-on-surface-muted">
                     {overview.aceTotalEliminations ?? 0} ELIMS
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 space-y-1.5">
-                <div className="flex justify-between font-mono text-[10px] uppercase text-[#A0A0A0]">
+                <div className="flex justify-between font-mono text-[10px] uppercase text-on-surface-muted">
                   <span>CHAMPIONSHIP PROGRESS</span>
                   <span className="text-white">
                     {overview.aceWins} / {overview.winsToChampionship} WINS
@@ -199,8 +177,8 @@ export function SeriesOverviewSection({
             </div>
 
             {/* CENTRAL VS SCOREBOARD */}
-            <div className="flex flex-col items-center justify-center rounded border border-white/15 bg-black/70 px-4 py-4 text-center lg:col-span-3">
-              <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+            <div className="flex flex-col items-center justify-center rounded border border-outline-strong bg-black/70 px-4 py-4 text-center lg:col-span-3">
+              <span className="rounded border border-outline-strong bg-white/5 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
                 VS • SERIES SCORE
               </span>
               <div className="my-2 flex items-center gap-4 font-mono text-5xl font-bold tabular-nums">
@@ -212,7 +190,7 @@ export function SeriesOverviewSection({
                 {overview.completedMatches} OF {overview.totalMatches} PLAYED • {overview.remainingMatches} LEFT
               </div>
               <div className="mt-2.5 w-full max-w-[180px]">
-                <div className="mb-1 flex justify-between font-mono text-[9px] uppercase text-[#A0A0A0]">
+                <div className="mb-1 flex justify-between font-mono text-[9px] uppercase text-on-surface-muted">
                   <span>SERIES COMPLETION</span>
                   <span>{overallProgressPct}%</span>
                 </div>
@@ -226,7 +204,10 @@ export function SeriesOverviewSection({
             </div>
 
             {/* INTREPID ESPORTS */}
-            <div className="flex flex-col justify-between rounded border border-intrepid/40 bg-[#1A1112]/90 p-4 lg:col-span-4">
+            <div
+              className="flex flex-col justify-between rounded-sm border border-outline bg-surface-secondary p-4 lg:col-span-4"
+              style={{ borderTopWidth: '2px', borderTopColor: '#EF4444' }}
+            >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 items-center justify-center rounded border-2 border-intrepid bg-intrepid/20 font-headline text-2xl font-bold tracking-wider text-intrepid">
@@ -245,14 +226,14 @@ export function SeriesOverviewSection({
                   <div className="font-mono text-4xl font-bold tabular-nums text-intrepid">
                     {overview.intrepidWins}
                   </div>
-                  <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <div className="font-mono text-[10px] uppercase text-on-surface-muted">
                     {overview.intrepidTotalEliminations ?? 0} ELIMS
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 space-y-1.5">
-                <div className="flex justify-between font-mono text-[10px] uppercase text-[#A0A0A0]">
+                <div className="flex justify-between font-mono text-[10px] uppercase text-on-surface-muted">
                   <span>CHAMPIONSHIP PROGRESS</span>
                   <span className="text-white">
                     {overview.intrepidWins} / {overview.winsToChampionship} WINS
@@ -271,7 +252,7 @@ export function SeriesOverviewSection({
           </div>
 
           {/* Horizontal 9-Match Series Timeline */}
-          <div className="mt-5 rounded border border-white/10 bg-black/55 p-4">
+          <div className="mt-5 rounded border border-outline bg-black/55 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-white/70" />
@@ -279,7 +260,7 @@ export function SeriesOverviewSection({
                   Best of 9 Timeline (Official Completed Results Only)
                 </h3>
               </div>
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase text-[#A0A0A0]">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase text-on-surface-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 bg-ace" /> Team Ace Win
                 </span>
@@ -305,7 +286,7 @@ export function SeriesOverviewSection({
                   const isPostponed = match.status === 'POSTPONED';
 
                   let cardStyle =
-                    'border-white/10 bg-[#18181B] hover:border-white/30 text-[#A0A0A0]';
+                    'border-outline bg-[#18181B] hover:border-white/30 text-on-surface-muted';
                   let statusLabel = 'UPCOMING';
                   let topStrip = 'bg-white/15';
 
@@ -341,7 +322,7 @@ export function SeriesOverviewSection({
                       <div className="mt-1 font-mono text-[10px] font-bold uppercase">
                         {statusLabel}
                       </div>
-                      <div className="mt-1 font-mono text-[10px] text-[#A0A0A0]">
+                      <div className="mt-1 font-mono text-[10px] text-on-surface-muted">
                         {match.status === 'COMPLETED'
                           ? `${item.aceEliminations ?? 0}–${item.intrepidEliminations ?? 0} E`
                           : `Day ${match.day}`}
@@ -358,8 +339,8 @@ export function SeriesOverviewSection({
       {/* BROADCAST KPI DASHBOARD */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Combined Eliminations */}
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-4">
-          <div className="flex items-center justify-between text-[#A0A0A0]">
+        <div className="rounded-sm border border-outline bg-surface-card p-4">
+          <div className="flex items-center justify-between text-on-surface-muted">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest">
               TOTAL ELIMINATIONS
             </span>
@@ -368,7 +349,7 @@ export function SeriesOverviewSection({
           <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-white">
             <CountUpNumber value={overview.totalEliminations} />
           </div>
-          <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[11px]">
+          <div className="mt-2 flex items-center justify-between border-t border-outline pt-2 font-mono text-[11px]">
             <span className="text-ace">
               ACE: <strong>{overview.aceTotalEliminations ?? 0}</strong>
             </span>
@@ -379,8 +360,8 @@ export function SeriesOverviewSection({
         </div>
 
         {/* Damage Sample & Match Progress */}
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-4">
-          <div className="flex items-center justify-between text-[#A0A0A0]">
+        <div className="rounded-sm border border-outline bg-surface-card p-4">
+          <div className="flex items-center justify-between text-on-surface-muted">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest">
               TOTAL DAMAGE DEALT
             </span>
@@ -389,7 +370,7 @@ export function SeriesOverviewSection({
           <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-white">
             <CountUpNumber value={overview.totalDamageDealt} />
           </div>
-          <div className="mt-2 border-t border-white/10 pt-2 font-mono text-[11px] text-[#A0A0A0]">
+          <div className="mt-2 border-t border-outline pt-2 font-mono text-[11px] text-on-surface-muted">
             Recorded in{' '}
             <span className="text-white">
               {overview.damageSampleMatches}/{overview.completedMatches}
@@ -399,7 +380,7 @@ export function SeriesOverviewSection({
         </div>
 
         {/* Official MVP Leaders */}
-        <div className="rounded-md border border-gold/35 bg-[#16161A] p-4">
+        <div className="rounded-sm border border-gold/35 bg-surface-card p-4">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-gold">
               OFFICIAL MVP LEADERS
@@ -420,7 +401,7 @@ export function SeriesOverviewSection({
                       <div className="truncate font-headline text-base font-bold uppercase text-white">
                         {entry.player.name}
                       </div>
-                      <div className="truncate font-mono text-[10px] text-[#A0A0A0]">
+                      <div className="truncate font-mono text-[10px] text-on-surface-muted">
                         {entry.player.ign}
                       </div>
                     </div>
@@ -432,12 +413,12 @@ export function SeriesOverviewSection({
               ))}
             </div>
           ) : (
-            <p className="mt-3 font-mono text-xs text-[#A0A0A0]">N/A — Pending Match Data</p>
+            <p className="mt-3 font-mono text-xs text-on-surface-muted">N/A — Pending Match Data</p>
           )}
         </div>
 
         {/* Highest-Rated Players */}
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-4">
+        <div className="rounded-sm border border-outline bg-surface-card p-4">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-300">
               HIGHEST-RATED PLAYERS
@@ -449,13 +430,13 @@ export function SeriesOverviewSection({
               {overview.highestRatedPlayers.slice(0, 2).map((entry, idx) => (
                 <div key={entry.player.id} className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="font-mono text-[10px] font-bold text-[#A0A0A0]">
+                    <span className="font-mono text-[10px] font-bold text-on-surface-muted">
                       #{idx + 1}
                     </span>
                     <ResilientImage
                       src={entry.player.avatar}
                       alt={entry.player.name}
-                      className="h-7 w-7 shrink-0 rounded border border-white/15 object-cover"
+                      className="h-7 w-7 shrink-0 rounded border border-outline-strong object-cover"
                     />
                     <span className="truncate font-sans text-xs font-bold text-white">
                       {entry.player.name}
@@ -464,12 +445,12 @@ export function SeriesOverviewSection({
                   <RatingBadge score={entry.avgRating} category={entry.ratingCategory} compact />
                 </div>
               ))}
-              <div className="flex items-center gap-1 pt-0.5 font-mono text-[10px] text-[#A0A0A0]">
+              <div className="flex items-center gap-1 pt-0.5 font-mono text-[10px] text-on-surface-muted">
                 <Sparkles className="h-3 w-3 text-emerald-400" /> Rated from full-telemetry matches only
               </div>
             </div>
           ) : (
-            <p className="mt-3 font-mono text-xs text-[#A0A0A0]">PENDING RATING</p>
+            <p className="mt-3 font-mono text-xs text-on-surface-muted">PENDING RATING</p>
           )}
         </div>
       </div>

@@ -119,8 +119,8 @@ export function TeamComparisonSection({
 
   return (
     <section id="ga-teams" className="space-y-5">
-      <div className="border-b border-white/10 pb-3">
-        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+      <div className="border-b border-outline pb-3">
+        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
           HEAD-TO-HEAD COMPARISON • TEAM ACE VS INTREPID
         </p>
         <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
@@ -129,15 +129,15 @@ export function TeamComparisonSection({
       </div>
 
       {/* Horizontal Comparison Bars */}
-      <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
-        <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+      <div className="rounded-sm border border-outline bg-surface-card p-5">
+        <div className="mb-4 flex items-center justify-between border-b border-outline pb-3">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 bg-ace" />
             <span className="font-headline text-xl font-bold uppercase text-ace">
               {state.teams.ace.name}
             </span>
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-[#A0A0A0]">
+          <span className="font-mono text-[10px] uppercase tracking-widest text-on-surface-muted">
             HEAD-TO-HEAD TELEMETRY
           </span>
           <div className="flex items-center gap-2">
@@ -184,13 +184,13 @@ export function TeamComparisonSection({
       {/* Grouped Bar Chart & Line Chart */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {/* Grouped Bar Chart */}
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
+        <div className="rounded-sm border border-outline bg-surface-card p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-2 font-headline text-lg font-bold uppercase text-white">
                 <BarChart3 className="h-4 w-4 text-primary" /> Match-by-Match Eliminations
               </h3>
-              <p className="font-body text-xs text-[#A0A0A0]">
+              <p className="font-body text-xs text-on-surface-muted">
                 Grouped team eliminations across Matches 1–9
               </p>
             </div>
@@ -200,7 +200,7 @@ export function TeamComparisonSection({
             </div>
           </div>
 
-          <div className="grid grid-cols-9 items-end gap-2 rounded border border-white/10 bg-black/50 px-3 pb-3 pt-6">
+          <div className="grid grid-cols-9 items-end gap-2 rounded border border-outline bg-black/50 px-3 pb-3 pt-6">
             {summaries.map((s) => {
               const aceH =
                 s.aceEliminations !== null
@@ -242,7 +242,7 @@ export function TeamComparisonSection({
                         className={`h-6 w-5 rounded-sm border border-dashed ${
                           s.match.status === 'POSTPONED'
                             ? 'border-amber-400/50 bg-amber-500/10'
-                            : 'border-white/15 bg-white/5'
+                            : 'border-outline-strong bg-white/5'
                         }`}
                         title={`Match ${s.match.matchNumber}: ${s.match.status}`}
                       />
@@ -250,7 +250,7 @@ export function TeamComparisonSection({
                   </div>
                   <span
                     className={`font-mono text-[10px] ${
-                      s.match.status === 'POSTPONED' ? 'text-amber-300' : 'text-[#A0A0A0]'
+                      s.match.status === 'POSTPONED' ? 'text-amber-300' : 'text-on-surface-muted'
                     }`}
                   >
                     M{s.match.matchNumber}
@@ -262,22 +262,22 @@ export function TeamComparisonSection({
         </div>
 
         {/* SVG Line Chart */}
-        <div className="rounded-md border border-white/10 bg-[#16161A] p-5">
+        <div className="rounded-sm border border-outline bg-surface-card p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-2 font-headline text-lg font-bold uppercase text-white">
                 <TrendingUp className="h-4 w-4 text-primary" /> Series Elimination Trajectory
               </h3>
-              <p className="font-body text-xs text-[#A0A0A0]">
+              <p className="font-body text-xs text-on-surface-muted">
                 Match-to-match momentum curve across completed Bo9 rounds
               </p>
             </div>
-            <span className="font-mono text-[10px] uppercase text-[#A0A0A0]">
+            <span className="font-mono text-[10px] uppercase text-on-surface-muted">
               Y: Eliminations • X: Match
             </span>
           </div>
 
-          <div className="rounded border border-white/10 bg-black/50 p-2">
+          <div className="rounded border border-outline bg-black/50 p-2">
             <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-48 w-full">
               {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                 const y = padT + innerH * (1 - frac);
@@ -381,11 +381,11 @@ export function TeamComparisonSection({
           return (
             <div
               key={teamId}
-              className={`rounded-md border bg-[#16161A] p-5 ${
+              className={`rounded-sm border bg-surface-card p-5 ${
                 isAce ? 'border-ace/35' : 'border-intrepid/35'
               }`}
             >
-              <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-2.5">
+              <div className="mb-4 flex items-center justify-between border-b border-outline pb-2.5">
                 <h3
                   className={`font-headline text-xl font-bold uppercase tracking-wide ${
                     isAce ? 'text-ace' : 'text-intrepid'
@@ -393,7 +393,7 @@ export function TeamComparisonSection({
                 >
                   {team.team.name} — Player Contribution Share
                 </h3>
-                <span className="font-mono text-xs text-[#A0A0A0]">
+                <span className="font-mono text-xs text-on-surface-muted">
                   {team.totalEliminations ?? 'N/A'} Total E
                 </span>
               </div>
@@ -413,17 +413,17 @@ export function TeamComparisonSection({
                           <span className="font-sans font-bold text-white">
                             {item.player.name}
                           </span>
-                          <span className="font-mono text-[10px] text-[#A0A0A0]">
+                          <span className="font-mono text-[10px] text-on-surface-muted">
                             ({item.player.ign})
                           </span>
                         </div>
                         <div className="font-mono text-xs text-white">
                           <span className="font-bold">{item.eliminations ?? 'N/A'} E</span>{' '}
-                          <span className="text-[#A0A0A0]">
+                          <span className="text-on-surface-muted">
                             ({item.elimSharePct !== null ? `${item.elimSharePct.toFixed(1)}%` : 'N/A'})
                           </span>
                           {item.damageSharePct !== null && (
-                            <span className="ml-2 text-[#A0A0A0]">
+                            <span className="ml-2 text-on-surface-muted">
                               • Dmg {item.damageSharePct.toFixed(1)}%
                             </span>
                           )}

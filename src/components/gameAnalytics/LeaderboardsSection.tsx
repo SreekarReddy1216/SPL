@@ -26,9 +26,9 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
 
   return (
     <section id="ga-leaderboards" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-outline pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
             OFFICIAL TOURNAMENT STANDINGS • TIED RANKING ENABLED
           </p>
           <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
@@ -38,7 +38,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
 
         {/* Scope & Sort Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded border border-white/15 bg-[#16161A] p-0.5">
+          <div className="inline-flex rounded border border-outline-strong bg-surface-card p-0.5">
             {(
               [
                 { id: 'overall', label: 'Overall' },
@@ -57,7 +57,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
                       : opt.id === 'intrepid'
                       ? 'bg-intrepid text-white'
                       : 'bg-white/15 text-white'
-                    : 'text-[#A0A0A0] hover:text-white'
+                    : 'text-on-surface-muted hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -69,7 +69,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
             value={scope.startsWith('match_') ? scope : ''}
             onChange={(e) => setScope(e.target.value || 'overall')}
             aria-label="Filter leaderboard by individual match"
-            className="rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
+            className="rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
           >
             <option value="">All Completed Matches</option>
             {completedMatches.map((m) => (
@@ -83,7 +83,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as LeaderboardSortKey)}
             aria-label="Sort leaderboard"
-            className="rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
+            className="rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
           >
             <option value="eliminations">Sort: Eliminations</option>
             <option value="avgRating">Sort: Avg Rating /10</option>
@@ -95,11 +95,11 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
       </div>
 
       {/* Leaderboard Table */}
-      <div className="overflow-hidden rounded-md border border-white/10 bg-[#16161A]">
+      <div className="overflow-hidden rounded-sm border border-outline bg-surface-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead>
-              <tr className="border-b border-white/10 bg-black/55 text-[10px] uppercase tracking-wider text-[#A0A0A0]">
+              <tr className="border-b border-outline bg-black/55 text-[10px] uppercase tracking-wider text-on-surface-muted">
                 <th className="px-4 py-3">Rank</th>
                 <th className="px-3 py-3">Player</th>
                 <th className="px-3 py-3">Team</th>
@@ -131,7 +131,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
                     ? 'border-slate-300/50 bg-slate-300/15 text-slate-200'
                     : row.rank === 3
                     ? 'border-amber-600/50 bg-amber-600/15 text-amber-300'
-                    : 'border-white/10 bg-white/5 text-[#A0A0A0]';
+                    : 'border-outline bg-white/5 text-on-surface-muted';
 
                 return (
                   <tr
@@ -151,13 +151,13 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
                         <ResilientImage
                           src={row.player.avatar}
                           alt={row.player.name}
-                          className="h-8 w-8 rounded border border-white/15 object-cover object-top"
+                          className="h-8 w-8 rounded border border-outline-strong object-cover object-top"
                         />
                         <div>
                           <div className="font-sans text-sm font-bold text-white">
                             {row.player.name}
                           </div>
-                          <div className="text-[10px] text-[#A0A0A0]">{row.player.ign}</div>
+                          <div className="text-[10px] text-on-surface-muted">{row.player.ign}</div>
                         </div>
                       </div>
                     </td>
@@ -172,7 +172,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
                         {state.teams[row.player.teamId].shortName}
                       </span>
                     </td>
-                    <td className="px-2 py-3 text-right text-[#A0A0A0]">{row.matchesPlayed}</td>
+                    <td className="px-2 py-3 text-right text-on-surface-muted">{row.matchesPlayed}</td>
                     <td className="px-2 py-3 text-right text-sm font-bold tabular-nums text-white">
                       {row.totalEliminations ?? 'N/A'}
                     </td>
@@ -184,7 +184,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
                     <td className="px-2 py-3 text-right tabular-nums text-white/90">
                       {row.avgEliminations !== null ? row.avgEliminations.toFixed(1) : 'N/A'}
                     </td>
-                    <td className="px-2 py-3 text-right tabular-nums text-[#A0A0A0]">
+                    <td className="px-2 py-3 text-right tabular-nums text-on-surface-muted">
                       {row.avgDamageDealt !== null
                         ? Math.round(row.avgDamageDealt).toLocaleString('en-IN')
                         : 'N/A'}
@@ -198,7 +198,7 @@ export function LeaderboardsSection({ state }: LeaderboardsSectionProps) {
                           <Crown className="h-3 w-3" /> {row.mvpCount}
                         </span>
                       ) : (
-                        <span className="text-[#A0A0A0]">0</span>
+                        <span className="text-on-surface-muted">0</span>
                       )}
                     </td>
                   </tr>

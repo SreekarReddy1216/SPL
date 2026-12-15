@@ -42,12 +42,12 @@ function MiniMetricBarChart({
   formatVal: (v: number | null) => string;
 }) {
   return (
-    <div className="rounded border border-white/10 bg-[#101013] p-3.5">
+    <div className="rounded border border-outline bg-surface p-3.5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h5 className="font-headline text-sm font-bold uppercase tracking-wider text-white">
           {title}
         </h5>
-        <span className="font-mono text-[10px] text-[#A0A0A0]">{subtitle}</span>
+        <span className="font-mono text-[10px] text-on-surface-muted">{subtitle}</span>
       </div>
       <div className="grid grid-cols-9 items-end gap-1.5 pt-2">
         {data.map((d) => {
@@ -69,12 +69,12 @@ function MiniMetricBarChart({
                   />
                 ) : (
                   <div
-                    className="h-full w-full rounded-sm border border-dashed border-white/10"
+                    className="h-full w-full rounded-sm border border-dashed border-outline"
                     title={`Match ${d.matchNumber}: ${d.statusLabel ?? 'N/A'}`}
                   />
                 )}
               </div>
-              <span className="font-mono text-[9px] text-[#A0A0A0]">M{d.matchNumber}</span>
+              <span className="font-mono text-[9px] text-on-surface-muted">M{d.matchNumber}</span>
             </div>
           );
         })}
@@ -133,9 +133,9 @@ export function PlayerStatsSection({
 
   return (
     <section id="ga-players" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-outline pb-3">
         <div>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#A0A0A0]">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-on-surface-muted">
             ROSTER DIRECTORY & PLAYER PROFILES • 10 PLAYERS
           </p>
           <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
@@ -145,7 +145,7 @@ export function PlayerStatsSection({
 
         {/* Search, Filter, Sort & View Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded border border-white/15 bg-[#16161A] p-0.5">
+          <div className="inline-flex rounded border border-outline-strong bg-surface-card p-0.5">
             {(['ALL', 'ace', 'intrepid'] as const).map((filterVal) => {
               const active = teamFilter === filterVal;
               const label =
@@ -166,7 +166,7 @@ export function PlayerStatsSection({
                         : filterVal === 'intrepid'
                         ? 'bg-intrepid text-white'
                         : 'bg-white/15 text-white'
-                      : 'text-[#A0A0A0] hover:text-white'
+                      : 'text-on-surface-muted hover:text-white'
                   }`}
                 >
                   {label}
@@ -179,7 +179,7 @@ export function PlayerStatsSection({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as DirectorySort)}
             aria-label="Sort players"
-            className="rounded border border-white/15 bg-[#16161A] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
+            className="rounded border border-outline-strong bg-surface-card px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-white focus:border-white/40 focus:outline-none"
           >
             <option value="eliminations">Sort: Eliminations</option>
             <option value="avgRating">Sort: Rating /10</option>
@@ -188,23 +188,23 @@ export function PlayerStatsSection({
           </select>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A0A0A0]" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-on-surface-muted" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name / IGN..."
-              className="w-44 rounded border border-white/15 bg-[#16161A] py-1.5 pl-8 pr-2.5 font-body text-xs text-white placeholder-[#A0A0A0] focus:border-white/40 focus:outline-none"
+              className="w-44 rounded border border-outline-strong bg-surface-card py-1.5 pl-8 pr-2.5 font-body text-xs text-white placeholder-on-surface-muted focus:border-white/40 focus:outline-none"
             />
           </div>
 
-          <div className="inline-flex rounded border border-white/15 bg-[#16161A] p-0.5">
+          <div className="inline-flex rounded border border-outline-strong bg-surface-card p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
               aria-label="Card view"
               className={`rounded p-1.5 transition ${
-                viewMode === 'cards' ? 'bg-white/15 text-white' : 'text-[#A0A0A0] hover:text-white'
+                viewMode === 'cards' ? 'bg-white/15 text-white' : 'text-on-surface-muted hover:text-white'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -214,7 +214,7 @@ export function PlayerStatsSection({
               onClick={() => setViewMode('table')}
               aria-label="Table view"
               className={`rounded p-1.5 transition ${
-                viewMode === 'table' ? 'bg-white/15 text-white' : 'text-[#A0A0A0] hover:text-white'
+                viewMode === 'table' ? 'bg-white/15 text-white' : 'text-on-surface-muted hover:text-white'
               }`}
             >
               <TableIcon className="h-3.5 w-3.5" />
@@ -235,7 +235,7 @@ export function PlayerStatsSection({
                 key={entry.player.id}
                 type="button"
                 onClick={() => setSelectedPlayerId(entry.player.id)}
-                className={`group relative flex flex-col overflow-hidden rounded-md border bg-[#16161A] text-left transition hover:-translate-y-0.5 ${
+                className={`group relative flex flex-col overflow-hidden rounded-sm border bg-surface-card text-left transition hover:-translate-y-0.5 ${
                   isAce
                     ? 'border-ace/35 hover:border-ace'
                     : 'border-intrepid/35 hover:border-intrepid'
@@ -250,7 +250,7 @@ export function PlayerStatsSection({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#16161A] via-transparent to-black/40" />
                   <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                    <span className="rounded border border-white/20 bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                    <span className="rounded border border-outline-strong bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                       #{rank}
                     </span>
                     {entry.mvpCount > 0 && (
@@ -276,24 +276,24 @@ export function PlayerStatsSection({
                     <h3 className="font-headline text-xl font-bold uppercase text-white">
                       {entry.player.name}
                     </h3>
-                    <p className="font-mono text-[11px] text-[#A0A0A0]">{entry.player.ign}</p>
+                    <p className="font-mono text-[11px] text-on-surface-muted">{entry.player.ign}</p>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-white/10 pt-2.5 text-center font-mono">
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-outline pt-2.5 text-center font-mono">
                     <div>
-                      <div className="text-[9px] uppercase text-[#A0A0A0]">ELIMS</div>
+                      <div className="text-[9px] uppercase text-on-surface-muted">ELIMS</div>
                       <div className="text-sm font-bold text-white">
                         {entry.totalEliminations ?? 'N/A'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[9px] uppercase text-[#A0A0A0]">AVG E</div>
+                      <div className="text-[9px] uppercase text-on-surface-muted">AVG E</div>
                       <div className="text-sm font-bold text-white">
                         {entry.avgEliminations !== null ? entry.avgEliminations.toFixed(1) : 'N/A'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[9px] uppercase text-[#A0A0A0]">DMG</div>
+                      <div className="text-[9px] uppercase text-on-surface-muted">DMG</div>
                       <div className="text-xs font-bold text-white">
                         {entry.totalDamageDealt !== null
                           ? entry.totalDamageDealt.toLocaleString('en-IN')
@@ -308,11 +308,11 @@ export function PlayerStatsSection({
         </div>
       ) : (
         /* TABLE VIEW */
-        <div className="overflow-hidden rounded-md border border-white/10 bg-[#16161A]">
+        <div className="overflow-hidden rounded-sm border border-outline bg-surface-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left font-mono text-xs">
               <thead>
-                <tr className="border-b border-white/10 bg-black/50 text-[10px] uppercase tracking-wider text-[#A0A0A0]">
+                <tr className="border-b border-outline bg-black/50 text-[10px] uppercase tracking-wider text-on-surface-muted">
                   <th className="px-3 py-3">Rank</th>
                   <th className="px-3 py-3">Player & IGN</th>
                   <th className="px-3 py-3">Team</th>
@@ -337,7 +337,7 @@ export function PlayerStatsSection({
                       onClick={() => setSelectedPlayerId(entry.player.id)}
                       className="cursor-pointer border-b border-white/5 last:border-none hover:bg-white/[0.04]"
                     >
-                      <td className="px-3 py-2.5 font-bold text-[#A0A0A0]">#{rank}</td>
+                      <td className="px-3 py-2.5 font-bold text-on-surface-muted">#{rank}</td>
                       <td className="px-3 py-2.5">
                         <div className="flex items-center gap-2.5">
                           <ResilientImage
@@ -351,7 +351,7 @@ export function PlayerStatsSection({
                             <div className="font-sans text-sm font-bold text-white">
                               {entry.player.name}
                             </div>
-                            <div className="text-[10px] text-[#A0A0A0]">{entry.player.ign}</div>
+                            <div className="text-[10px] text-on-surface-muted">{entry.player.ign}</div>
                           </div>
                         </div>
                       </td>
@@ -366,7 +366,7 @@ export function PlayerStatsSection({
                           {state.teams[entry.player.teamId].shortName}
                         </span>
                       </td>
-                      <td className="px-2 py-2.5 text-right text-[#A0A0A0]">
+                      <td className="px-2 py-2.5 text-right text-on-surface-muted">
                         {entry.matchesPlayed}
                       </td>
                       <td className="px-2 py-2.5 text-right text-sm font-bold text-white">
@@ -380,7 +380,7 @@ export function PlayerStatsSection({
                           ? entry.totalDamageDealt.toLocaleString('en-IN')
                           : 'N/A'}
                       </td>
-                      <td className="px-2 py-2.5 text-right text-[#A0A0A0]">
+                      <td className="px-2 py-2.5 text-right text-on-surface-muted">
                         {entry.avgDamageDealt !== null
                           ? Math.round(entry.avgDamageDealt).toLocaleString('en-IN')
                           : 'N/A'}
@@ -401,7 +401,7 @@ export function PlayerStatsSection({
                             <Crown className="h-3 w-3" /> {entry.mvpCount}
                           </span>
                         ) : (
-                          <span className="text-[#A0A0A0]">0</span>
+                          <span className="text-on-surface-muted">0</span>
                         )}
                       </td>
                     </tr>
@@ -414,7 +414,7 @@ export function PlayerStatsSection({
       )}
 
       {filteredPlayers.length === 0 && (
-        <div className="rounded border border-white/10 bg-[#16161A] p-8 text-center font-mono text-xs text-[#A0A0A0]">
+        <div className="rounded border border-outline bg-surface-card p-8 text-center font-mono text-xs text-on-surface-muted">
           No players match your filter or search query.
         </div>
       )}
@@ -426,11 +426,11 @@ export function PlayerStatsSection({
           onClick={() => setSelectedPlayerId(null)}
         >
           <div
-            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-md border border-white/20 bg-[#141418] p-5 shadow-2xl sm:p-6"
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-sm border border-outline-strong bg-surface-card p-5 shadow-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-outline pb-4">
               <div className="flex items-center gap-4">
                 <ResilientImage
                   src={activePlayer.player.avatar}
@@ -450,7 +450,7 @@ export function PlayerStatsSection({
                     >
                       {activePlayer.teamName}
                     </span>
-                    <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                    <span className="rounded border border-outline-strong bg-white/5 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                       RANK #{rankMap.get(activePlayer.player.id) ?? '—'}
                     </span>
                     {activePlayer.mvpCount > 0 && (
@@ -463,7 +463,7 @@ export function PlayerStatsSection({
                   <h3 className="mt-1 font-headline text-3xl font-bold uppercase text-white sm:text-4xl">
                     {activePlayer.player.name}
                   </h3>
-                  <p className="inline-flex items-center gap-1.5 font-mono text-xs text-[#A0A0A0]">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-xs text-on-surface-muted">
                     <UserCheck className="h-3.5 w-3.5 text-primary" />
                     IGN: <span className="font-bold text-white">{activePlayer.player.ign}</span>
                   </p>
@@ -473,7 +473,7 @@ export function PlayerStatsSection({
               <button
                 type="button"
                 onClick={() => setSelectedPlayerId(null)}
-                className="rounded border border-white/15 bg-white/5 p-2 text-[#A0A0A0] hover:text-white"
+                className="rounded border border-outline-strong bg-white/5 p-2 text-on-surface-muted hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -481,24 +481,24 @@ export function PlayerStatsSection({
 
             {/* Tournament Stats & Rating Breakdown */}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">TOURNAMENT RATING</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">TOURNAMENT RATING</div>
                 <div className="mt-1.5">
                   <RatingBadge score={activePlayer.avgRating} category={activePlayer.ratingCategory} />
                 </div>
-                <div className="mt-1 font-mono text-[10px] text-[#A0A0A0]">
+                <div className="mt-1 font-mono text-[10px] text-on-surface-muted">
                   Rated in {activePlayer.matchesRated}/{activePlayer.matchesPlayed} matches
                 </div>
               </div>
 
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">RATING RANGE</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">RATING RANGE</div>
                 <div className="mt-1 font-mono text-lg font-bold text-white">
                   {activePlayer.highestRating !== null
                     ? `${activePlayer.lowestRating?.toFixed(1)} – ${activePlayer.highestRating.toFixed(1)}`
                     : 'PENDING'}
                 </div>
-                <div className="font-mono text-[10px] text-[#A0A0A0]">
+                <div className="font-mono text-[10px] text-on-surface-muted">
                   Trend:{' '}
                   {activePlayer.ratingTrend !== null
                     ? `${activePlayer.ratingTrend >= 0 ? '+' : ''}${activePlayer.ratingTrend.toFixed(1)}`
@@ -506,19 +506,19 @@ export function PlayerStatsSection({
                 </div>
               </div>
 
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">ELIMINATIONS</div>
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">ELIMINATIONS</div>
                 <div className="mt-1 font-mono text-2xl font-bold text-white">
                   {activePlayer.totalEliminations ?? 'N/A'}
                 </div>
-                <div className="font-mono text-[10px] text-[#A0A0A0]">
+                <div className="font-mono text-[10px] text-on-surface-muted">
                   Avg: {activePlayer.avgEliminations?.toFixed(1) ?? 'N/A'} • Peak:{' '}
                   {activePlayer.highestEliminations ?? 'N/A'}
                 </div>
               </div>
 
-              <div className="rounded border border-white/10 bg-black/45 p-3">
-                <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">
+              <div className="rounded border border-outline bg-black/45 p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
                   DAMAGE & BEST MATCH
                 </div>
                 <div className="mt-1 font-mono text-xl font-bold text-white">
@@ -526,7 +526,7 @@ export function PlayerStatsSection({
                     ? activePlayer.totalDamageDealt.toLocaleString('en-IN')
                     : 'N/A'}
                 </div>
-                <div className="flex items-center gap-1 font-mono text-[10px] text-[#A0A0A0]">
+                <div className="flex items-center gap-1 font-mono text-[10px] text-on-surface-muted">
                   <Award className="h-3 w-3 text-gold" /> Best: Match{' '}
                   {activePlayer.bestMatchNumber ?? 'N/A'}{' '}
                   {activePlayer.bestMatchRating !== null
@@ -598,19 +598,19 @@ export function PlayerStatsSection({
             </div>
 
             {/* Full Match-by-Match Tracking Table */}
-            <div className="mt-5 overflow-hidden rounded border border-white/10 bg-[#101013]">
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+            <div className="mt-5 overflow-hidden rounded border border-outline bg-surface">
+              <div className="flex items-center justify-between border-b border-outline px-4 py-2.5">
                 <h4 className="flex items-center gap-1.5 font-headline text-base font-bold uppercase text-white">
                   <TrendingUp className="h-4 w-4 text-primary" /> Match-by-Match Performance Log
                 </h4>
-                <span className="font-mono text-[10px] text-[#A0A0A0]">
+                <span className="font-mono text-[10px] text-on-surface-muted">
                   Unplayed & postponed matches excluded from averages
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left font-mono text-xs">
                   <thead>
-                    <tr className="border-b border-white/10 text-[10px] uppercase text-[#A0A0A0]">
+                    <tr className="border-b border-outline text-[10px] uppercase text-on-surface-muted">
                       <th className="px-3 py-2.5">Match</th>
                       <th className="px-3 py-2.5">Result</th>
                       <th className="px-2 py-2.5 text-right">Elims</th>
@@ -628,7 +628,7 @@ export function PlayerStatsSection({
                           M{log.matchNumber}{' '}
                           {log.isMvp && <Crown className="ml-1 inline h-3 w-3 text-gold" />}
                         </td>
-                        <td className="px-3 py-2 text-[#A0A0A0]">
+                        <td className="px-3 py-2 text-on-surface-muted">
                           {log.status === 'COMPLETED' && log.published
                             ? log.winnerId === activePlayer.player.teamId
                               ? 'WIN'
@@ -641,13 +641,13 @@ export function PlayerStatsSection({
                         <td className="px-2 py-2 text-right text-white/90">
                           {log.damageDealt !== null ? log.damageDealt.toLocaleString('en-IN') : 'N/A'}
                         </td>
-                        <td className="px-2 py-2 text-right text-[#A0A0A0]">
+                        <td className="px-2 py-2 text-right text-on-surface-muted">
                           {log.timesEliminated ?? 'N/A'}
                         </td>
-                        <td className="px-2 py-2 text-right text-[#A0A0A0]">
+                        <td className="px-2 py-2 text-right text-on-surface-muted">
                           {log.damageTaken !== null ? log.damageTaken.toLocaleString('en-IN') : 'N/A'}
                         </td>
-                        <td className="px-2 py-2 text-right text-[#A0A0A0]">
+                        <td className="px-2 py-2 text-right text-on-surface-muted">
                           {log.assists ?? 'N/A'}
                         </td>
                         <td className="px-3 py-2 text-right">

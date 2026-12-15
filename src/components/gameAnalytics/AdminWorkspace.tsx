@@ -282,9 +282,9 @@ export function AdminWorkspace({
   const ovrMatchRatings = computeMatchRatings(state, ovrMatchObj);
 
   return (
-    <div className="space-y-5 rounded-md border border-primary/35 bg-[#121216] p-5 sm:p-6">
+    <div className="space-y-5 rounded-sm border border-primary/35 bg-surface-secondary p-5 sm:p-6">
       {/* Top Admin Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-outline pb-4">
         <div>
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-primary">
             PRIVATE ORGANIZER CONSOLE • NOT IN PUBLIC NAVIGATION
@@ -299,7 +299,7 @@ export function AdminWorkspace({
             <button
               type="button"
               onClick={() => setIsUnlocked(false)}
-              className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs uppercase text-[#A0A0A0] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-white/5 px-3 py-1.5 font-mono text-xs uppercase text-on-surface-muted hover:text-white"
             >
               <Lock className="h-3.5 w-3.5" /> Lock Admin
             </button>
@@ -307,7 +307,7 @@ export function AdminWorkspace({
           <button
             type="button"
             onClick={onCloseAdmin}
-            className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-white/10 px-3 py-1.5 font-mono text-xs font-bold uppercase text-white hover:bg-white/15"
+            className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-white/10 px-3 py-1.5 font-mono text-xs font-bold uppercase text-white hover:bg-white/15"
           >
             <X className="h-3.5 w-3.5" /> Exit to Public View
           </button>
@@ -315,7 +315,7 @@ export function AdminWorkspace({
       </div>
 
       {!isUnlocked ? (
-        <div className="flex flex-col items-start justify-between gap-4 rounded border border-white/10 bg-[#18181D] p-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-4 rounded border border-outline bg-surface-secondary p-5 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
             <div className="rounded border border-primary/40 bg-primary/15 p-3 text-primary">
               <Lock className="h-5 w-5" />
@@ -324,7 +324,7 @@ export function AdminWorkspace({
               <h3 className="font-headline text-xl font-bold uppercase text-white">
                 Authentication Required
               </h3>
-              <p className="font-body text-sm text-[#A0A0A0]">
+              <p className="font-body text-sm text-on-surface-muted">
                 Unlock to manage match results, 10-player telemetry spreadsheets, player photos/IGNs, rating weights, and manual overrides.{' '}
                 <span className="font-mono text-xs text-white/75">(Organizer PIN: 2026)</span>
               </p>
@@ -336,7 +336,7 @@ export function AdminWorkspace({
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder="Admin PIN"
-              className="w-36 rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white focus:border-primary focus:outline-none"
+              className="w-36 rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white focus:border-primary focus:outline-none"
             />
             <button
               type="submit"
@@ -349,7 +349,7 @@ export function AdminWorkspace({
       ) : (
         <div className="space-y-5">
           {/* Admin Sub-Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -357,7 +357,7 @@ export function AdminWorkspace({
                 className={`inline-flex items-center gap-1.5 rounded border px-3.5 py-2 font-mono text-xs font-bold uppercase transition ${
                   activeTab === 'matches'
                     ? 'border-primary bg-primary text-white'
-                    : 'border-white/15 bg-[#18181D] text-[#A0A0A0] hover:text-white'
+                    : 'border-outline-strong bg-surface-secondary text-on-surface-muted hover:text-white'
                 }`}
               >
                 <ClipboardList className="h-3.5 w-3.5" /> Match Management
@@ -368,7 +368,7 @@ export function AdminWorkspace({
                 className={`inline-flex items-center gap-1.5 rounded border px-3.5 py-2 font-mono text-xs font-bold uppercase transition ${
                   activeTab === 'players'
                     ? 'border-primary bg-primary text-white'
-                    : 'border-white/15 bg-[#18181D] text-[#A0A0A0] hover:text-white'
+                    : 'border-outline-strong bg-surface-secondary text-on-surface-muted hover:text-white'
                 }`}
               >
                 <UserCog className="h-3.5 w-3.5" /> Player Management
@@ -379,7 +379,7 @@ export function AdminWorkspace({
                 className={`inline-flex items-center gap-1.5 rounded border px-3.5 py-2 font-mono text-xs font-bold uppercase transition ${
                   activeTab === 'ratings'
                     ? 'border-primary bg-primary text-white'
-                    : 'border-white/15 bg-[#18181D] text-[#A0A0A0] hover:text-white'
+                    : 'border-outline-strong bg-surface-secondary text-on-surface-muted hover:text-white'
                 }`}
               >
                 <Sliders className="h-3.5 w-3.5" /> Rating Model & Overrides
@@ -390,7 +390,7 @@ export function AdminWorkspace({
               <button
                 type="button"
                 onClick={() => setConfirmResetAll(true)}
-                className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs uppercase text-[#A0A0A0] hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded border border-outline-strong bg-white/5 px-3 py-1.5 font-mono text-xs uppercase text-on-surface-muted hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Restore Official Seed
               </button>
@@ -410,7 +410,7 @@ export function AdminWorkspace({
                 <button
                   type="button"
                   onClick={() => setConfirmResetAll(false)}
-                  className="font-mono text-xs text-[#A0A0A0]"
+                  className="font-mono text-xs text-on-surface-muted"
                 >
                   Cancel
                 </button>
@@ -432,7 +432,7 @@ export function AdminWorkspace({
                         ? 'border-primary bg-primary text-white'
                         : m.status === 'POSTPONED'
                         ? 'border-amber-400/40 bg-amber-500/10 text-amber-300'
-                        : 'border-white/15 bg-[#18181D] text-[#A0A0A0] hover:text-white'
+                        : 'border-outline-strong bg-surface-secondary text-on-surface-muted hover:text-white'
                     }`}
                   >
                     M{m.matchNumber} {!m.published ? '(Draft)' : ''}
@@ -442,13 +442,13 @@ export function AdminWorkspace({
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
-                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                     Match Status
                   </label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as GameMatchStatus)}
-                    className="w-full rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white focus:border-primary focus:outline-none"
+                    className="w-full rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white focus:border-primary focus:outline-none"
                   >
                     <option value="COMPLETED">COMPLETED</option>
                     <option value="POSTPONED">POSTPONED</option>
@@ -457,7 +457,7 @@ export function AdminWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                     Public Visibility
                   </label>
                   <button
@@ -474,7 +474,7 @@ export function AdminWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                     Match Winner
                   </label>
                   <select
@@ -483,7 +483,7 @@ export function AdminWorkspace({
                     onChange={(e) =>
                       setWinnerId((e.target.value || null) as GameTeamId | null)
                     }
-                    className="w-full rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white disabled:opacity-40 focus:border-primary focus:outline-none"
+                    className="w-full rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white disabled:opacity-40 focus:border-primary focus:outline-none"
                   >
                     <option value="">Select Winner...</option>
                     <option value="ace">TEAM ACE</option>
@@ -492,7 +492,7 @@ export function AdminWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                     Date / Schedule
                   </label>
                   <input
@@ -500,15 +500,15 @@ export function AdminWorkspace({
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     placeholder="Day 2 • Rescheduled"
-                    className="w-full rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white focus:border-primary focus:outline-none"
+                    className="w-full rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white focus:border-primary focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                     Screenshots
                   </label>
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-white/25 bg-black px-3 py-2 font-mono text-xs text-[#A0A0A0] hover:border-primary hover:text-white">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-white/25 bg-black px-3 py-2 font-mono text-xs text-on-surface-muted hover:border-primary hover:text-white">
                     <Upload className="h-3.5 w-3.5 text-primary" /> Upload Image
                     <input
                       type="file"
@@ -522,14 +522,14 @@ export function AdminWorkspace({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                   Match Notes / Reschedule Reason
                 </label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded border border-white/15 bg-black px-3 py-2 font-body text-xs text-white focus:border-primary focus:outline-none"
+                  className="w-full rounded border border-outline-strong bg-black px-3 py-2 font-body text-xs text-white focus:border-primary focus:outline-none"
                 />
               </div>
 
@@ -540,7 +540,7 @@ export function AdminWorkspace({
                       <img
                         src={src}
                         alt={`Upload ${idx + 1}`}
-                        className="h-16 w-28 rounded border border-white/15 object-cover"
+                        className="h-16 w-28 rounded border border-outline-strong object-cover"
                       />
                       <button
                         type="button"
@@ -558,8 +558,8 @@ export function AdminWorkspace({
 
               {/* Spreadsheet 10-Player Telemetry Input */}
               {status !== 'UPCOMING' && (
-                <div className="overflow-hidden rounded border border-white/15 bg-black/60">
-                  <div className="border-b border-white/10 px-3 py-2 font-mono text-[10px] text-[#A0A0A0]">
+                <div className="overflow-hidden rounded border border-outline-strong bg-black/60">
+                  <div className="border-b border-outline px-3 py-2 font-mono text-[10px] text-on-surface-muted">
                     Leave unrecorded metrics blank to keep <span className="text-white">N/A</span>.
                     Ratings automatically unlock when active metric weights reach{' '}
                     <span className="text-white">{state.ratingConfig.minDataWeightPct}%</span>.
@@ -567,7 +567,7 @@ export function AdminWorkspace({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left font-mono text-xs">
                       <thead>
-                        <tr className="border-b border-white/10 text-[10px] uppercase text-[#A0A0A0]">
+                        <tr className="border-b border-outline text-[10px] uppercase text-on-surface-muted">
                           <th className="px-3 py-2">Player</th>
                           <th className="px-2 py-2">Elims *</th>
                           <th className="px-2 py-2">Dmg Dealt</th>
@@ -592,7 +592,7 @@ export function AdminWorkspace({
                                 >
                                   {player.name}
                                 </span>
-                                <div className="text-[9px] text-[#A0A0A0]">{player.ign}</div>
+                                <div className="text-[9px] text-on-surface-muted">{player.ign}</div>
                               </td>
                               <td className="px-1.5 py-1.5">
                                 <input
@@ -603,7 +603,7 @@ export function AdminWorkspace({
                                     updateRowField(player.id, 'eliminations', e.target.value)
                                   }
                                   placeholder="N/A"
-                                  className="w-16 rounded border border-white/15 bg-[#141418] px-2 py-1 text-white"
+                                  className="w-16 rounded border border-outline-strong bg-surface-card px-2 py-1 text-white"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -615,7 +615,7 @@ export function AdminWorkspace({
                                     updateRowField(player.id, 'damageDealt', e.target.value)
                                   }
                                   placeholder="N/A"
-                                  className="w-20 rounded border border-white/15 bg-[#141418] px-2 py-1 text-white"
+                                  className="w-20 rounded border border-outline-strong bg-surface-card px-2 py-1 text-white"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -627,7 +627,7 @@ export function AdminWorkspace({
                                     updateRowField(player.id, 'timesEliminated', e.target.value)
                                   }
                                   placeholder="N/A"
-                                  className="w-16 rounded border border-white/15 bg-[#141418] px-2 py-1 text-white"
+                                  className="w-16 rounded border border-outline-strong bg-surface-card px-2 py-1 text-white"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -639,7 +639,7 @@ export function AdminWorkspace({
                                     updateRowField(player.id, 'damageTaken', e.target.value)
                                   }
                                   placeholder="N/A"
-                                  className="w-20 rounded border border-white/15 bg-[#141418] px-2 py-1 text-white"
+                                  className="w-20 rounded border border-outline-strong bg-surface-card px-2 py-1 text-white"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -651,7 +651,7 @@ export function AdminWorkspace({
                                     updateRowField(player.id, 'assists', e.target.value)
                                   }
                                   placeholder="N/A"
-                                  className="w-16 rounded border border-white/15 bg-[#141418] px-2 py-1 text-white"
+                                  className="w-16 rounded border border-outline-strong bg-surface-card px-2 py-1 text-white"
                                 />
                               </td>
                               <td className="px-1.5 py-1.5">
@@ -663,7 +663,7 @@ export function AdminWorkspace({
                                     updateRowField(player.id, 'survivalTimeSeconds', e.target.value)
                                   }
                                   placeholder="N/A"
-                                  className="w-20 rounded border border-white/15 bg-[#141418] px-2 py-1 text-white"
+                                  className="w-20 rounded border border-outline-strong bg-surface-card px-2 py-1 text-white"
                                 />
                               </td>
                               <td className="px-2 py-1.5 text-center">
@@ -680,7 +680,7 @@ export function AdminWorkspace({
                                   className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-bold uppercase ${
                                     isMvp
                                       ? 'border-gold bg-gold/20 text-gold'
-                                      : 'border-white/15 bg-white/5 text-[#A0A0A0]'
+                                      : 'border-outline-strong bg-white/5 text-on-surface-muted'
                                   }`}
                                 >
                                   <CheckCircle2 className="h-3 w-3" /> {isMvp ? 'MVP' : 'Set'}
@@ -725,7 +725,7 @@ export function AdminWorkspace({
                       <button
                         type="button"
                         onClick={() => setConfirmClear(false)}
-                        className="font-mono text-xs text-[#A0A0A0]"
+                        className="font-mono text-xs text-on-surface-muted"
                       >
                         Cancel
                       </button>
@@ -737,7 +737,7 @@ export function AdminWorkspace({
                   <button
                     type="button"
                     onClick={handleCancelMatchEdits}
-                    className="rounded border border-white/15 bg-white/5 px-4 py-2 font-mono text-xs font-bold uppercase text-[#A0A0A0] hover:text-white"
+                    className="rounded border border-outline-strong bg-white/5 px-4 py-2 font-mono text-xs font-bold uppercase text-on-surface-muted hover:text-white"
                   >
                     Cancel
                   </button>
@@ -765,7 +765,7 @@ export function AdminWorkspace({
                     className={`flex w-full items-center gap-3 rounded border p-2.5 text-left transition ${
                       p.id === selectedPlayerId
                         ? 'border-primary bg-primary/15 text-white'
-                        : 'border-white/10 bg-[#18181D] text-[#A0A0A0] hover:text-white'
+                        : 'border-outline bg-surface-secondary text-on-surface-muted hover:text-white'
                     }`}
                   >
                     <ResilientImage
@@ -783,18 +783,18 @@ export function AdminWorkspace({
                 ))}
               </div>
 
-              <div className="space-y-4 rounded border border-white/10 bg-[#18181D] p-5 lg:col-span-8">
+              <div className="space-y-4 rounded border border-outline bg-surface-secondary p-5 lg:col-span-8">
                 <div className="flex flex-wrap items-center gap-4">
                   <ResilientImage
                     src={playerAvatar}
                     alt={playerName}
-                    className="h-20 w-20 rounded border border-white/20 object-cover object-top"
+                    className="h-20 w-20 rounded border border-outline-strong object-cover object-top"
                   />
                   <div>
                     <h4 className="font-headline text-2xl font-bold uppercase text-white">
                       Edit {selectedPlayer.name}
                     </h4>
-                    <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded border border-white/20 bg-black px-3 py-1.5 font-mono text-xs text-white hover:border-primary">
+                    <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded border border-outline-strong bg-black px-3 py-1.5 font-mono text-xs text-white hover:border-primary">
                       <Upload className="h-3.5 w-3.5 text-primary" /> Upload New Photo
                       <input
                         type="file"
@@ -808,25 +808,25 @@ export function AdminWorkspace({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                       Display Name
                     </label>
                     <input
                       type="text"
                       value={playerName}
                       onChange={(e) => setPlayerName(e.target.value)}
-                      className="w-full rounded border border-white/15 bg-black px-3 py-2 font-sans text-sm text-white"
+                      className="w-full rounded border border-outline-strong bg-black px-3 py-2 font-sans text-sm text-white"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                       In-Game Name (IGN)
                     </label>
                     <input
                       type="text"
                       value={playerIgn}
                       onChange={(e) => setPlayerIgn(e.target.value)}
-                      className="w-full rounded border border-white/15 bg-black px-3 py-2 font-mono text-sm text-white"
+                      className="w-full rounded border border-outline-strong bg-black px-3 py-2 font-mono text-sm text-white"
                     />
                   </div>
                 </div>
@@ -846,13 +846,13 @@ export function AdminWorkspace({
           {activeTab === 'ratings' && (
             <div className="space-y-6">
               {/* Weight Config */}
-              <div className="rounded border border-white/10 bg-[#18181D] p-5">
+              <div className="rounded border border-outline bg-surface-secondary p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="font-headline text-xl font-bold uppercase text-white">
                       Performance Rating Weights (Current: {state.ratingConfig.algorithmVersion})
                     </h4>
-                    <p className="font-body text-xs text-[#A0A0A0]">
+                    <p className="font-body text-xs text-on-surface-muted">
                       Unavailable metrics redistribute weights proportionally. Matches below the minimum telemetry threshold display PENDING RATING.
                     </p>
                   </div>
@@ -870,7 +870,7 @@ export function AdminWorkspace({
                     ] as [keyof RatingWeights, string][]
                   ).map(([key, label]) => (
                     <div key={key}>
-                      <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                      <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                         {label}
                       </label>
                       <input
@@ -884,12 +884,12 @@ export function AdminWorkspace({
                             [key]: Math.max(0, Number(e.target.value) || 0),
                           }))
                         }
-                        className="w-full rounded border border-white/15 bg-black px-3 py-1.5 font-mono text-xs text-white"
+                        className="w-full rounded border border-outline-strong bg-black px-3 py-1.5 font-mono text-xs text-white"
                       />
                     </div>
                   ))}
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                       Min Data Coverage (%)
                     </label>
                     <input
@@ -898,11 +898,11 @@ export function AdminWorkspace({
                       max={100}
                       value={minCoverage}
                       onChange={(e) => setMinCoverage(Number(e.target.value) || 50)}
-                      className="w-full rounded border border-white/15 bg-black px-3 py-1.5 font-mono text-xs text-white"
+                      className="w-full rounded border border-outline-strong bg-black px-3 py-1.5 font-mono text-xs text-white"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-[#A0A0A0]">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-on-surface-muted">
                       Version Change Note
                     </label>
                     <input
@@ -910,7 +910,7 @@ export function AdminWorkspace({
                       value={versionNote}
                       onChange={(e) => setVersionNote(e.target.value)}
                       placeholder="Optional note..."
-                      className="w-full rounded border border-white/15 bg-black px-3 py-1.5 font-body text-xs text-white"
+                      className="w-full rounded border border-outline-strong bg-black px-3 py-1.5 font-body text-xs text-white"
                     />
                   </div>
                 </div>
@@ -925,11 +925,11 @@ export function AdminWorkspace({
               </div>
 
               {/* Manual Override Tool */}
-              <div className="rounded border border-white/10 bg-[#18181D] p-5">
+              <div className="rounded border border-outline bg-surface-secondary p-5">
                 <h4 className="font-headline text-xl font-bold uppercase text-white">
                   Manual Match Rating Override (Auditable)
                 </h4>
-                <p className="mb-3 font-body text-xs text-[#A0A0A0]">
+                <p className="mb-3 font-body text-xs text-on-surface-muted">
                   Calculated ratings are always preserved alongside manual overrides. A written reason is mandatory.
                 </p>
 
@@ -937,7 +937,7 @@ export function AdminWorkspace({
                   <select
                     value={ovrMatchId}
                     onChange={(e) => setOvrMatchId(e.target.value)}
-                    className="rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white"
+                    className="rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white"
                   >
                     {state.matches
                       .filter((m) => m.status === 'COMPLETED')
@@ -951,7 +951,7 @@ export function AdminWorkspace({
                   <select
                     value={ovrPlayerId}
                     onChange={(e) => setOvrPlayerId(e.target.value)}
-                    className="rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white"
+                    className="rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white"
                   >
                     {state.players.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -969,7 +969,7 @@ export function AdminWorkspace({
                     value={ovrValue}
                     onChange={(e) => setOvrValue(e.target.value)}
                     placeholder="0.0 - 10.0"
-                    className="rounded border border-white/15 bg-black px-3 py-2 font-mono text-xs text-white"
+                    className="rounded border border-outline-strong bg-black px-3 py-2 font-mono text-xs text-white"
                   />
 
                   <input
@@ -977,7 +977,7 @@ export function AdminWorkspace({
                     value={ovrReason}
                     onChange={(e) => setOvrReason(e.target.value)}
                     placeholder="Required override reason..."
-                    className="rounded border border-white/15 bg-black px-3 py-2 font-body text-xs text-white"
+                    className="rounded border border-outline-strong bg-black px-3 py-2 font-body text-xs text-white"
                   />
                 </div>
 
@@ -990,8 +990,8 @@ export function AdminWorkspace({
                 </button>
 
                 {state.ratingOverrides.length > 0 && (
-                  <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
-                    <div className="font-mono text-[10px] uppercase text-[#A0A0A0]">
+                  <div className="mt-4 space-y-2 border-t border-outline pt-3">
+                    <div className="font-mono text-[10px] uppercase text-on-surface-muted">
                       ACTIVE MANUAL OVERRIDES
                     </div>
                     {state.ratingOverrides.map((o) => {
@@ -999,14 +999,14 @@ export function AdminWorkspace({
                       return (
                         <div
                           key={`${o.matchId}-${o.playerId}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 bg-black/50 px-3 py-2 font-mono text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-outline bg-black/50 px-3 py-2 font-mono text-xs"
                         >
                           <div>
                             <span className="font-bold text-white">
                               {player?.name} ({o.matchId.toUpperCase()})
                             </span>{' '}
                             → <RatingBadge score={o.overrideRating} category="Good" compact />{' '}
-                            <span className="text-[#A0A0A0]">— "{o.reason}"</span>
+                            <span className="text-on-surface-muted">— "{o.reason}"</span>
                           </div>
                           <button
                             type="button"
@@ -1027,7 +1027,7 @@ export function AdminWorkspace({
               </div>
 
               {/* Admin Audit Log */}
-              <div className="rounded border border-white/10 bg-[#18181D] p-5">
+              <div className="rounded border border-outline bg-surface-secondary p-5">
                 <h4 className="mb-3 font-headline text-lg font-bold uppercase text-white">
                   Admin Audit Trail ({state.auditLogs.length})
                 </h4>
@@ -1040,17 +1040,17 @@ export function AdminWorkspace({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-primary">{log.action}</span>
-                          <span className="text-[10px] text-[#A0A0A0]">{log.timestamp}</span>
+                          <span className="text-[10px] text-on-surface-muted">{log.timestamp}</span>
                         </div>
                         <div className="mt-0.5 text-white">{log.summary}</div>
                         {log.reason && (
-                          <div className="text-[10px] text-[#A0A0A0]">Reason: {log.reason}</div>
+                          <div className="text-[10px] text-on-surface-muted">Reason: {log.reason}</div>
                         )}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="font-mono text-xs text-[#A0A0A0]">
+                  <p className="font-mono text-xs text-on-surface-muted">
                     No admin mutations recorded in this session yet.
                   </p>
                 )}
