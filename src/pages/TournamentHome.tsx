@@ -217,18 +217,6 @@ export function TournamentHome({
                 </span>
                 <span>PLAYER RANKINGS</span>
               </motion.button>
-              <motion.button
-                type="button"
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onNavigate('setup')}
-                className="inline-flex items-center justify-center gap-gutter-sm bg-surface-card text-on-surface px-gutter-lg py-gutter-md rounded-sm border border-outline-strong font-label text-label-lg uppercase tracking-wider transition-colors duration-state-change hover:border-primary hover:bg-surface-elevated whitespace-nowrap shrink-0"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  tune
-                </span>
-                <span>ADMIN SETUP</span>
-              </motion.button>
             </div>
           </motion.div>
 

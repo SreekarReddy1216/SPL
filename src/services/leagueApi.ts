@@ -1,4 +1,3 @@
-import { createInitialGameAnalyticsState } from '../data/gameAnalyticsSeed';
 import type { AuctionState, GlobalBidIncrement, TeamId } from '../types/auction';
 import type { GameAnalyticsState, GameMatchStatus, GameTeamId } from '../types/gameAnalytics';
 import type { AuthUser, LeagueSnapshot } from '../types/league';
@@ -41,7 +40,6 @@ export type LiveAuctionActionClientPayload =
   | { type: 'REDO'; expectedVersion?: number };
 
 const AUTH_TOKEN_KEY = 'sapl_admin_session_token';
-const CR = 10_000_000;
 
 export function getStoredAuthToken(): string | null {
   try {
@@ -95,187 +93,77 @@ async function apiRequest<T>(
   return data as T;
 }
 
-/**
- * Fallback read-only snapshot used ONLY when the frontend is opened without a running backend API
- * (e.g., static preview deploy). Preserves exact verified Season 1 records.
- */
-export function buildStaticFallbackSnapshot(): LeagueSnapshot {
-  const ga = createInitialGameAnalyticsState();
-  const now = '2026-12-14T12:00:00.000Z';
-  const baseByPlayer: Record<string, { tier: 'ELITE' | 'PRO' | 'UNDERGODS' | 'CAPTAIN'; base: number; final: number; method: string; role: 'CAPTAIN' | 'DRAFTED' }> = {
-    player_vansh: { tier: 'PRO', base: 10 * CR, final: 10 * CR, method: 'AUTO_SOLD_BASE_PRICE', role: 'DRAFTED' },
-    player_prashanth: { tier: 'UNDERGODS', base: 5 * CR, final: 7 * CR, method: 'NORMAL_SOLD', role: 'DRAFTED' },
-    player_sreekar: { tier: 'ELITE', base: 20 * CR, final: 20 * CR, method: 'AUTO_SOLD_BASE_PRICE', role: 'DRAFTED' },
-    player_arpit: { tier: 'CAPTAIN', base: 15 * CR, final: 0, method: '', role: 'CAPTAIN' },
-    player_sai: { tier: 'PRO', base: 15 * CR, final: 15 * CR, method: 'AUTO_SOLD_BASE_PRICE', role: 'DRAFTED' },
-    player_ajay: { tier: 'CAPTAIN', base: 15 * CR, final: 0, method: '', role: 'CAPTAIN' },
-    player_ankur: { tier: 'ELITE', base: 25 * CR, final: 44 * CR, method: 'NORMAL_SOLD', role: 'DRAFTED' },
-    player_manish: { tier: 'UNDERGODS', base: 8 * CR, final: 17 * CR, method: 'NORMAL_SOLD', role: 'DRAFTED' },
-    player_harsh: { tier: 'PRO', base: 10 * CR, final: 22 * CR, method: 'NORMAL_SOLD', role: 'DRAFTED' },
-    player_deepak: { tier: 'UNDERGODS', base: 5 * CR, final: 10 * CR, method: 'NORMAL_SOLD', role: 'DRAFTED' },
-  };
-
-  const tourId = 'tour_spl_s1';
-  const auctionId = 'auc_spl_s1';
-
-  return {
-    backendConnected: false,
-    serverTime: new Date().toISOString(),
-    activeTournamentId: tourId,
-    rules: {
-      id: 'default_rules',
-      minChangePct: -20,
-      maxChangePct: 35,
-      elimWeight: 40,
-      priorRecordWeight: 25,
-      matchMvpWeight: 15,
-      overallMvpWeight: 20,
-      minMatchesFullWeight: 4,
-      smoothingFactor: 0.65,
-      stepInr: 5_000_000,
-      minFloorInr: 5 * CR,
-      maxCapInr: 60 * CR,
-      updatedAt: now,
-    },
-    players: ga.players.map((p) => ({
-      id: p.id,
-      name: p.name,
-      ign: p.ign,
-      avatar: p.avatar,
-      tierLabel: baseByPlayer[p.id].tier,
-      initialBasePriceInr: baseByPlayer[p.id].base,
-      currentBasePriceInr: baseByPlayer[p.id].base,
-      createdAt: now,
-      updatedAt: now,
-    })),
-    teams: [
-      { id: 'ace', name: 'TEAM ACE', shortName: 'ACE', accentHex: '#A855F7' },
-      { id: 'intrepid', name: 'INTREPID ESPORTS', shortName: 'INTREPID', accentHex: '#EF4444' },
-    ],
-    tournaments: [
-      {
-        id: tourId,
-        name: 'SheraaAss Premier League — Team Ace vs INTREPID ESPORTS',
-        season: 'Season 1',
-        game: 'BGMI',
-        format: 'Best of 9 • First to 5 Wins',
-        startDate: '2026-12-13',
-        endDate: '2026-12-15',
-        status: 'LIVE',
-        published: true,
-        winsToChampionship: 5,
-        totalMatches: 9,
-        defaultPurseInr: 100 * CR,
-        maxDraftedPerTeam: 4,
-        championTeamId: null,
-        overallMvpPlayerId: null,
-        createdAt: now,
-      },
-    ],
-    tournamentTeams: [
-      { id: 'tt_s1_ace', tournamentId: tourId, teamId: 'ace', captainPlayerId: 'player_arpit', budgetInr: 100 * CR, spentInr: 52 * CR },
-      { id: 'tt_s1_intrepid', tournamentId: tourId, teamId: 'intrepid', captainPlayerId: 'player_ajay', budgetInr: 100 * CR, spentInr: 93 * CR },
-    ],
-    captainHistory: [
-      { id: 'ch_s1_ace', tournamentId: tourId, teamId: 'ace', playerId: 'player_arpit', assignedAt: now, notes: 'Season 1 Captain' },
-      { id: 'ch_s1_int', tournamentId: tourId, teamId: 'intrepid', playerId: 'player_ajay', assignedAt: now, notes: 'Season 1 Captain' },
-    ],
-    auctions: [{ id: auctionId, tournamentId: tourId, name: 'Season 1 Main Player Auction', status: 'COMPLETED', createdAt: now, completedAt: now }],
-    auctionLots: ga.players
-      .filter((p) => baseByPlayer[p.id].role === 'DRAFTED')
-      .map((p) => ({
-        id: `lot_s1_${p.id}`,
-        auctionId,
-        tournamentId: tourId,
-        playerId: p.id,
-        basePriceInr: baseByPlayer[p.id].base,
-        status: 'SOLD' as const,
-        winningTeamId: p.teamId,
-        purchasedByCaptainId: p.teamId === 'ace' ? 'player_arpit' : 'player_ajay',
-        purchasePriceInr: baseByPlayer[p.id].final,
-        method: baseByPlayer[p.id].method,
-        notes: 'Verified Season 1 auction screenshot outcome',
-        updatedAt: now,
-      })),
-    rosters: ga.players.map((p) => ({
-      id: `ros_s1_${p.id}`,
-      tournamentId: tourId,
-      tournamentTeamId: p.teamId === 'ace' ? 'tt_s1_ace' : 'tt_s1_intrepid',
-      teamId: p.teamId,
-      playerId: p.id,
-      role: baseByPlayer[p.id].role,
-      auctionBasePriceInr: baseByPlayer[p.id].base,
-      purchasePriceInr: baseByPlayer[p.id].role === 'CAPTAIN' ? 0 : baseByPlayer[p.id].final,
-      acquiredAt: now,
-    })),
-    matches: ga.matches.map((m) => ({
-      id: m.id,
-      tournamentId: tourId,
-      matchNumber: m.matchNumber,
-      day: m.day,
-      scheduledAt: m.date,
-      format: 'BGMI Classic',
-      status: m.status,
-      published: m.published,
-      teamAId: 'ace',
-      teamBId: 'intrepid',
-      winnerTeamId: m.winnerId,
-      notes: m.notes,
-      screenshots: m.screenshots,
-      mvpPlayerIds: m.mvpPlayerIds,
-      performances: m.playerStats.map((ps) => {
-        const pl = ga.players.find((x) => x.id === ps.playerId)!;
-        return {
-          id: `perf_${m.id}_${ps.playerId}`,
-          matchId: m.id,
-          tournamentId: tourId,
-          playerId: ps.playerId,
-          teamId: pl.teamId,
-          eliminations: ps.eliminations,
-          damageDealt: ps.damageDealt,
-          damageTaken: ps.damageTaken,
-          timesEliminated: ps.timesEliminated,
-          assists: ps.assists,
-          survivalTimeSeconds: ps.survivalTimeSeconds,
-          placementContribution: ps.placementContribution,
-          matchRating: null,
-          ratingStatus: 'PENDING' as const,
-          recordedAt: now,
-        };
-      }),
-    })),
-    valuations: [],
-    auditLogs: [],
-    auctionBids: [],
-    auctionEvents: [],
-  };
-}
-
 export async function fetchLeagueSnapshot(): Promise<LeagueSnapshot> {
-  try {
-    return await apiRequest<LeagueSnapshot>('/api/league/snapshot');
-  } catch {
-    return buildStaticFallbackSnapshot();
-  }
+  return apiRequest<LeagueSnapshot>('/api/league/snapshot');
 }
 
 export function subscribeLeagueRealtime(onUpdate: (eventMsg: string) => void): () => void {
-  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+  if (typeof window === 'undefined') {
     return () => { };
   }
-  const source = new EventSource('/api/events');
-  source.onmessage = (ev) => {
-    try {
-      const parsed = JSON.parse(ev.data);
-      if (parsed.type && parsed.type !== 'league:connected') {
-        onUpdate(parsed.message || 'League updated');
+
+  let closed = false;
+  let pollTimer: number | null = null;
+  let consecutiveErrors = 0;
+
+  const startFallbackPolling = () => {
+    if (pollTimer !== null || closed) return;
+    pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        onUpdate('Syncing latest league snapshot');
       }
-    } catch {
-      // ignore malformed messages
+    }, 10_000);
+  };
+
+  const stopFallbackPolling = () => {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
     }
   };
+
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      onUpdate('Refreshed active tab telemetry');
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  let source: EventSource | null = null;
+  if (typeof EventSource !== 'undefined') {
+    source = new EventSource('/api/events');
+    source.onopen = () => {
+      consecutiveErrors = 0;
+      stopFallbackPolling();
+    };
+    source.onmessage = (ev) => {
+      consecutiveErrors = 0;
+      stopFallbackPolling();
+      try {
+        const parsed = JSON.parse(ev.data);
+        if (parsed.type && parsed.type !== 'league:connected') {
+          onUpdate(parsed.message || 'League updated');
+        }
+      } catch {
+        // ignore malformed messages
+      }
+    };
+    source.onerror = () => {
+      consecutiveErrors += 1;
+      // On serverless runtimes (e.g. Vercel) SSE closes between invocations; fall back gracefully to visibility-aware polling
+      if (consecutiveErrors >= 2) {
+        startFallbackPolling();
+      }
+    };
+  } else {
+    startFallbackPolling();
+  }
+
   return () => {
-    source.close();
+    closed = true;
+    stopFallbackPolling();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    source?.close();
   };
 }
 
@@ -434,46 +322,90 @@ export async function restoreDiskBackupFileApi(filename: string): Promise<{ repo
   });
 }
 
+const DEFAULT_GAME_ANALYTICS_RATING_CONFIG = {
+  algorithmVersion: 'v1.0',
+  minDataWeightPct: 50,
+  weights: {
+    eliminations: 30,
+    damageDealt: 25,
+    survivalPlacement: 15,
+    assistsContribution: 15,
+    survivalEfficiency: 10,
+    matchWin: 5,
+  },
+};
+
 /**
- * Derives GameAnalyticsState directly from SQLite LeagueSnapshot so Match Centre,
- * Player Telemetry, Leaderboards, and Scorecards use the single backend source of truth.
+ * Derives GameAnalyticsState strictly from authoritative SQLite LeagueSnapshot
+ * with zero static seed fallbacks or stale hardcoded players.
  */
 export function leagueSnapshotToGameAnalyticsState(
   snapshot: LeagueSnapshot,
   tournamentId: string
 ): GameAnalyticsState {
-  const base = createInitialGameAnalyticsState();
   const tour =
     snapshot.tournaments.find((t) => t.id === tournamentId) ?? snapshot.tournaments[0];
-  if (!tour) return base;
-
-  const rosterTeamByPlayer = new Map<string, GameTeamId>();
-  for (const r of snapshot.rosters.filter((x) => x.tournamentId === tour.id)) {
-    if (r.teamId === 'ace' || r.teamId === 'intrepid') {
-      rosterTeamByPlayer.set(r.playerId, r.teamId);
-    }
-  }
   const aceTeam = snapshot.teams.find((t) => t.id === 'ace');
   const intrepidTeam = snapshot.teams.find((t) => t.id === 'intrepid');
 
-  const players = snapshot.players
-    .filter((p) => rosterTeamByPlayer.has(p.id) || base.players.some((bp) => bp.id === p.id))
-    .map((p) => {
-      const seedPl = base.players.find((bp) => bp.id === p.id);
-      const teamId: GameTeamId = rosterTeamByPlayer.get(p.id) ?? seedPl?.teamId ?? 'ace';
-      return {
-        id: p.id,
-        name: p.name,
-        ign: p.ign,
-        teamId,
-        avatar: p.avatar,
-        role: seedPl?.role,
-      };
-    });
+  const emptyState: GameAnalyticsState = {
+    schemaVersion: 2,
+    tournamentName: tour?.name ?? 'SheraaAss Premier League',
+    gameTitle: tour?.game || 'BGMI',
+    formatLabel: tour?.format || 'Best of 9',
+    totalMatches: tour?.totalMatches || 9,
+    winsToChampionship: tour?.winsToChampionship || 5,
+    teams: {
+      ace: aceTeam
+        ? { id: 'ace', name: aceTeam.name, shortName: aceTeam.shortName, accentHex: aceTeam.accentHex, logo: aceTeam.logo }
+        : { id: 'ace', name: 'TEAM ACE', shortName: 'ACE', accentHex: '#A855F7' },
+      intrepid: intrepidTeam
+        ? { id: 'intrepid', name: intrepidTeam.name, shortName: intrepidTeam.shortName, accentHex: intrepidTeam.accentHex, logo: intrepidTeam.logo }
+        : { id: 'intrepid', name: 'INTREPID ESPORTS', shortName: 'INTREPID', accentHex: '#EF4444' },
+    },
+    players: [],
+    matches: [],
+    ratingConfig: DEFAULT_GAME_ANALYTICS_RATING_CONFIG,
+    ratingVersions: [],
+    ratingOverrides: [],
+    auditLogs: [],
+  };
+
+  if (!tour) return emptyState;
+
+  const rosterByPlayer = new Map<string, { teamId: GameTeamId; role: string }>();
+  for (const r of snapshot.rosters.filter((x) => x.tournamentId === tour.id)) {
+    if (r.teamId === 'ace' || r.teamId === 'intrepid') {
+      rosterByPlayer.set(r.playerId, { teamId: r.teamId, role: r.role });
+    }
+  }
 
   const tourMatches = snapshot.matches
     .filter((m) => m.tournamentId === tour.id)
     .sort((a, b) => a.matchNumber - b.matchNumber);
+
+  // Also include players who have recorded match telemetry in this tournament even if roster changed
+  for (const m of tourMatches) {
+    for (const pf of m.performances) {
+      if (!rosterByPlayer.has(pf.playerId) && (pf.teamId === 'ace' || pf.teamId === 'intrepid')) {
+        rosterByPlayer.set(pf.playerId, { teamId: pf.teamId, role: 'PLAYER' });
+      }
+    }
+  }
+
+  const players = snapshot.players
+    .filter((p) => rosterByPlayer.has(p.id))
+    .map((p) => {
+      const info = rosterByPlayer.get(p.id)!;
+      return {
+        id: p.id,
+        name: p.name,
+        ign: p.ign,
+        teamId: info.teamId,
+        avatar: p.avatar,
+        role: info.role === 'CAPTAIN' ? 'Team Captain' : 'Drafted Starter',
+      };
+    });
 
   const matches = tourMatches.map((m) => {
     const status: GameMatchStatus =
@@ -483,7 +415,6 @@ export function leagueSnapshotToGameAnalyticsState(
           ? 'POSTPONED'
           : 'UPCOMING';
     const day = (Math.min(3, Math.max(1, Number(m.day) || 1)) as 1 | 2 | 3);
-    const seedMatch = base.matches.find((sm) => sm.matchNumber === m.matchNumber);
     const winnerId: GameTeamId | null =
       m.winnerTeamId === 'ace' || m.winnerTeamId === 'intrepid' ? m.winnerTeamId : null;
 
@@ -491,12 +422,12 @@ export function leagueSnapshotToGameAnalyticsState(
       id: m.id,
       matchNumber: m.matchNumber,
       day,
-      scheduledDayLabel: m.scheduledAt || seedMatch?.scheduledDayLabel || `Day ${day}`,
+      scheduledDayLabel: m.scheduledAt || `Day ${day}`,
       status,
       published: m.published,
       winnerId,
       mvpPlayerIds: m.mvpPlayerIds ?? [],
-      date: m.scheduledAt || seedMatch?.date || '',
+      date: m.scheduledAt || '',
       notes: m.notes || '',
       screenshots: m.screenshots ?? [],
       playerStats: players.map((pl) => {
@@ -516,21 +447,8 @@ export function leagueSnapshotToGameAnalyticsState(
   });
 
   return {
-    ...base,
-    tournamentName: tour.name,
-    gameTitle: tour.game || 'BGMI',
-    formatLabel: tour.format || `Best of ${tour.totalMatches}`,
-    totalMatches: tour.totalMatches || 9,
-    winsToChampionship: tour.winsToChampionship || 5,
-    teams: {
-      ace: aceTeam
-        ? { ...base.teams.ace, name: aceTeam.name, shortName: aceTeam.shortName, accentHex: aceTeam.accentHex, logo: aceTeam.logo }
-        : base.teams.ace,
-      intrepid: intrepidTeam
-        ? { ...base.teams.intrepid, name: intrepidTeam.name, shortName: intrepidTeam.shortName, accentHex: intrepidTeam.accentHex, logo: intrepidTeam.logo }
-        : base.teams.intrepid,
-    },
+    ...emptyState,
     players,
-    matches: matches.length > 0 ? matches : base.matches,
+    matches,
   };
 }

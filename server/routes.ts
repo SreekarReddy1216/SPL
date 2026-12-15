@@ -22,9 +22,17 @@ import {
   OptimisticConcurrencyError,
   executeLiveAuctionAction,
   getOrInitLiveAuctionSession,
+  refreshLiveAuctionSessionFromDb,
   type LiveAuctionActionPayload,
 } from './liveAuctionBridge';
+import {
+  buildCanonicalTournamentComputed,
+  computeTournamentLeaderboard,
+} from '../src/engine/leagueAnalytics';
+import type { CanonicalTournamentComputed, LeagueSnapshot } from '../src/types/league';
 import { broadcastLeagueEvent, getRealtimeClientCount, subscribeEvents } from './realtime';
+import { gzipCompressionMiddleware } from './compression';
+import type { TursoSyncManager } from './tursoSync';
 import { computeNormalizedMatchRatings } from './valuationEngine';
 
 function makeId(prefix: string): string {
@@ -78,14 +86,101 @@ function recalculateTeamSpentInr(
   return row.total;
 }
 
-export function createApp(db: DatabaseSync): Express {
+export interface CreateAppOptions {
+  tursoSync?: TursoSyncManager;
+}
+
+export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Express {
   const app = express();
+  const tursoSync = options.tursoSync;
+
+  app.use(gzipCompressionMiddleware());
   app.use(express.json({ limit: '20mb' }));
+
+  if (tursoSync) {
+    app.use('/api', async (req, res, next) => {
+      if (req.path === '/health' || req.path === '/events') {
+        next();
+        return;
+      }
+
+      try {
+        await tursoSync.syncBeforeRequest();
+      } catch (err: any) {
+        res.status(503).json({
+          error: `Database connectivity error: ${err?.message ?? 'Unable to sync with Turso/libSQL.'}`,
+        });
+        return;
+      }
+
+      const origJson = res.json.bind(res);
+      let handled = false;
+      res.json = ((body: unknown) => {
+        if (handled) {
+          return origJson(body);
+        }
+        handled = true;
+
+        if (res.statusCode >= 400) {
+          tursoSync.discardPendingWrites();
+          return origJson(body);
+        }
+
+        if (tursoSync.hasPendingWrites()) {
+          void tursoSync.flushPendingWrites().then(
+            () => origJson(body),
+            (err: any) => {
+              tursoSync.invalidateCache();
+              res.status(503);
+              return origJson({
+                error: `Turso database commit failed: ${err?.message ?? 'Remote write error.'}`,
+              });
+            }
+          );
+          return res;
+        }
+
+        return origJson(body);
+      }) as typeof res.json;
+
+      next();
+    });
+  }
+
   app.use(attachAuthMiddleware(db));
 
   // Health & Real-Time Stream
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, db: 'sqlite', clients: getRealtimeClientCount() });
+  app.get('/api/health', async (_req, res) => {
+    if (tursoSync) {
+      try {
+        const remote = await tursoSync.verifyRemoteHealth();
+        res.json({
+          ok: true,
+          db: 'turso-libsql',
+          mode: process.env.VERCEL === '1' ? 'vercel-serverless' : 'node-server',
+          revision: remote.revision,
+          clients: getRealtimeClientCount(),
+          timestamp: new Date().toISOString(),
+        });
+      } catch (err: any) {
+        res.status(503).json({
+          ok: false,
+          db: 'turso-libsql',
+          mode: process.env.VERCEL === '1' ? 'vercel-serverless' : 'node-server',
+          error: err?.message ?? 'Turso health check failed.',
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return;
+    }
+
+    res.json({
+      ok: true,
+      db: 'sqlite',
+      mode: process.env.VERCEL === '1' ? 'vercel-serverless' : 'node-server',
+      clients: getRealtimeClientCount(),
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.get('/api/events', (_req, res) => {
@@ -112,7 +207,14 @@ export function createApp(db: DatabaseSync): Express {
       }
       | undefined;
 
-    if (!userRow || !verifyPassword(password, userRow.password_hash)) {
+    const envAdminPwd = (process.env.ADMIN_PASSWORD || process.env.SAPL_ADMIN_PASSWORD || '').trim();
+    const matchesEnvAdmin =
+      Boolean(envAdminPwd) &&
+      userRow?.role === 'ADMIN' &&
+      password.length === envAdminPwd.length &&
+      crypto.timingSafeEqual(Buffer.from(password, 'utf8'), Buffer.from(envAdminPwd, 'utf8'));
+
+    if (!userRow || (!verifyPassword(password, userRow.password_hash) && !matchesEnvAdmin)) {
       res.status(401).json({ error: 'Invalid administrator credentials.' });
       return;
     }
@@ -157,7 +259,7 @@ export function createApp(db: DatabaseSync): Express {
       full.tournaments.find((t) => t.published) ??
       full.tournaments[0];
 
-    res.json({
+    const publicSnap: LeagueSnapshot = {
       ...full,
       activeTournamentId: activeTour?.id ?? full.activeTournamentId,
       tournaments: full.tournaments.filter((t) => t.published),
@@ -175,7 +277,16 @@ export function createApp(db: DatabaseSync): Express {
       ),
       valuations: full.valuations.filter((v) => publishedTournamentIds.has(v.tournamentId)),
       auditLogs: [], // Private admin audit trail hidden from public viewers
-    });
+    };
+
+    const pubComputed: Record<string, CanonicalTournamentComputed> = {};
+    for (const t of publicSnap.tournaments) {
+      pubComputed[t.id] = buildCanonicalTournamentComputed(publicSnap, t.id);
+    }
+    publicSnap.computedByTournament = pubComputed;
+    publicSnap.allTimeLeaderboard = computeTournamentLeaderboard(publicSnap, 'ALL', 'eliminations', 'ALL');
+
+    res.json(publicSnap);
   });
 
   // --- ADMIN ROUTES (Enforced on Backend by RBAC) ---
@@ -552,6 +663,7 @@ export function createApp(db: DatabaseSync): Express {
             `Assigned ${player.name} as captain of ${teamId.toUpperCase()} in tournament ${id}`,
             reason
           );
+          refreshLiveAuctionSessionFromDb(db, id);
         });
 
         broadcastLeagueEvent({
@@ -623,6 +735,12 @@ export function createApp(db: DatabaseSync): Express {
         ).run(name.trim(), ign.trim(), avatar, tierLabel, new Date().toISOString(), id);
 
         writeAudit(db, req, 'PLAYER_UPDATED', 'player', id, `Updated profile for ${name.trim()} (${ign.trim()})`);
+        const liveTours = db
+          .prepare(`SELECT DISTINCT tournament_id FROM live_auction_sessions`)
+          .all() as { tournament_id: string }[];
+        for (const lt of liveTours) {
+          refreshLiveAuctionSessionFromDb(db, lt.tournament_id);
+        }
       });
       broadcastLeagueEvent({ type: 'player:updated', message: `Updated ${name.trim()}` });
       res.json({ snapshot: getLeagueSnapshot(db) });
@@ -674,6 +792,12 @@ export function createApp(db: DatabaseSync): Express {
           `UPDATE teams SET name = ?, short_name = ?, accent_hex = ?, logo = ? WHERE id = ?`
         ).run(String(name).trim(), String(shortName).trim().toUpperCase(), String(accentHex), logo, id);
         writeAudit(db, req, 'TEAM_UPDATED', 'team', id, `Updated team ${String(name).trim()}`);
+        const liveTours = db
+          .prepare(`SELECT DISTINCT tournament_id FROM live_auction_sessions`)
+          .all() as { tournament_id: string }[];
+        for (const lt of liveTours) {
+          refreshLiveAuctionSessionFromDb(db, lt.tournament_id);
+        }
       });
       broadcastLeagueEvent({ type: 'league:updated', message: `Updated team ${String(name).trim()}` });
       res.json({ snapshot: getLeagueSnapshot(db) });
@@ -730,6 +854,7 @@ export function createApp(db: DatabaseSync): Express {
           auctionId,
           `Created auction session "${name || tour.season}" with ${selected.length} player lots`
         );
+        refreshLiveAuctionSessionFromDb(db, tournamentId);
       });
 
       broadcastLeagueEvent({
@@ -768,6 +893,7 @@ export function createApp(db: DatabaseSync): Express {
         ).run(lotId, id, auction.tournament_id, playerId, price, new Date().toISOString());
 
         writeAudit(db, req, 'LOT_ADDED', 'auction_lot', lotId, `Added ${player.name} to auction at base ${price}`);
+        refreshLiveAuctionSessionFromDb(db, auction.tournament_id);
       });
       broadcastLeagueEvent({ type: 'auction:tx', tournamentId: auction.tournament_id, message: `Added lot ${player.name}` });
       res.status(201).json({ lotId, snapshot: getLeagueSnapshot(db) });
@@ -915,6 +1041,7 @@ export function createApp(db: DatabaseSync): Express {
             `${player.name} marked ${status}${winningTeamId ? ` -> ${winningTeamId.toUpperCase()} for ${purchasePriceInr}` : ''}`,
             reason
           );
+          refreshLiveAuctionSessionFromDb(db, lot.tournament_id);
         });
 
         broadcastLeagueEvent({

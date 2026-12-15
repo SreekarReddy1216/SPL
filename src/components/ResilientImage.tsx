@@ -14,7 +14,7 @@ export function ResilientImage({
   alt,
   className = '',
   fallbackLabel,
-  loading = 'eager',
+  loading = 'lazy',
 }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
 

@@ -1,5 +1,9 @@
+import { useMemo } from 'react';
 import { Crown, Gavel, Shield } from 'lucide-react';
-import { formatCroresShort } from '../../engine/leagueAnalytics';
+import {
+  formatCroresShort,
+  getCanonicalTournamentComputed,
+} from '../../engine/leagueAnalytics';
 import type { LeagueSnapshot } from '../../types/league';
 import { ResilientImage } from '../ResilientImage';
 import { SectionHeader, StatusNotice, StatusPill } from '../ui/BroadcastPrimitives';
@@ -20,16 +24,21 @@ export function AuctionsAndRostersView({
   onOpenInteractiveArena,
 }: AuctionsAndRostersViewProps) {
   const tour = snapshot.tournaments.find((t) => t.id === selectedTournamentId);
-  const tts = snapshot.tournamentTeams.filter((tt) => tt.tournamentId === selectedTournamentId);
   const auctions = snapshot.auctions.filter((a) => a.tournamentId === selectedTournamentId);
   const lots = snapshot.auctionLots.filter((l) => l.tournamentId === selectedTournamentId);
   const rosters = snapshot.rosters.filter((r) => r.tournamentId === selectedTournamentId);
 
+  const canonical = useMemo(
+    () => getCanonicalTournamentComputed(snapshot, selectedTournamentId),
+    [snapshot, selectedTournamentId]
+  );
+  const { financialSummary, teams: teamAnalytics } = canonical;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <SectionHeader
         eyebrow={`AUCTION TRANSACTIONS & OFFICIAL ROSTERS • ${tour?.season ?? ''}`}
-        title="AUCTIONS & AUTO-GENERATED ROSTERS"
+        title="DRAFT ROOM & OFFICIAL SQUAD SHEETS"
         subtitle="Immutable season auction records connected directly to franchise budgets and active squad assignments."
         actions={
           <button
@@ -42,17 +51,45 @@ export function AuctionsAndRostersView({
         }
       />
 
+      {/* Unified League Purse Summary Bar (Matches Analytics & Profiles identically) */}
+      <div className="broadcast-panel grid grid-cols-2 gap-3 p-4 font-mono text-xs tabular-nums sm:grid-cols-4">
+        <div>
+          <div className="text-[10px] uppercase text-on-surface-muted">COMBINED POOL</div>
+          <div className="mt-0.5 text-lg font-bold text-on-surface">
+            {formatCroresShort(financialSummary.startingPoolInr)}
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase text-on-surface-muted">TOTAL SPENT</div>
+          <div className="mt-0.5 text-lg font-bold text-primary">
+            {formatCroresShort(financialSummary.totalSpentInr)}
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase text-on-surface-muted">PURSE REMAINING</div>
+          <div className="mt-0.5 text-lg font-bold text-emerald-300">
+            {formatCroresShort(financialSummary.remainingPoolInr)}
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase text-on-surface-muted">PLAYERS DRAFTED</div>
+          <div className="mt-0.5 text-lg font-bold text-on-surface">
+            {financialSummary.soldCount} / {financialSummary.totalLots || financialSummary.soldCount} SOLD
+          </div>
+        </div>
+      </div>
+
       {/* Auto-Generated Team Rosters */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {tts.map((tt) => {
-          const team = snapshot.teams.find((t) => t.id === tt.teamId)!;
+        {teamAnalytics.map((tv) => {
+          const team = tv.team;
+          const tt = tv.tournamentTeam;
           const teamRoster = rosters.filter((r) => r.tournamentTeamId === tt.id);
           const captainRow = teamRoster.find((r) => r.role === 'CAPTAIN');
           const draftedRows = teamRoster.filter((r) => r.role === 'DRAFTED');
           const captainPlayer = snapshot.players.find(
             (p) => p.id === (captainRow?.playerId ?? tt.captainPlayerId)
           );
-          const remaining = Math.max(0, tt.budgetInr - tt.spentInr);
 
           return (
             <div
@@ -78,27 +115,27 @@ export function AuctionsAndRostersView({
                 </div>
                 <div className="text-right font-mono text-xs tabular-nums">
                   <div className="text-on-surface">
-                    Spent: <strong>{formatCroresShort(tt.spentInr)}</strong> /{' '}
-                    {formatCroresShort(tt.budgetInr)}
+                    Spent: <strong>{formatCroresShort(tv.totalSpentInr)}</strong> /{' '}
+                    {formatCroresShort(tv.auctionBudgetInr)}
                   </div>
                   <div className="text-emerald-300">
-                    Remaining Purse: <strong>{formatCroresShort(remaining)}</strong>
+                    Remaining Purse: <strong>{formatCroresShort(tv.remainingBudgetInr)}</strong>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-2.5 p-4">
+              <div className="divide-y divide-outline/60">
                 {captainPlayer && (
                   <button
                     type="button"
                     onClick={() => onSelectPlayer(captainPlayer.id)}
-                    className="flex w-full items-center justify-between rounded-sm border border-gold/35 bg-gold-container/30 px-3.5 py-2.5 text-left transition-colors hover:border-gold"
+                    className="flex w-full items-center justify-between bg-gold-container/20 px-4 py-2.5 text-left transition-colors hover:bg-gold-container/35"
                   >
                     <div className="flex items-center gap-3">
                       <ResilientImage
                         src={captainPlayer.avatar}
                         alt={captainPlayer.name}
-                        className="h-10 w-10 rounded-sm border border-gold/50 object-cover object-top"
+                        className="h-9 w-9 rounded-sm border border-gold/50 object-cover object-top"
                       />
                       <div>
                         <div className="flex items-center gap-1.5 font-sans text-sm font-bold text-on-surface">
@@ -113,54 +150,55 @@ export function AuctionsAndRostersView({
                   </button>
                 )}
 
-                <div className="space-y-1.5">
-                  {draftedRows.map((row) => {
-                    const p = snapshot.players.find((x) => x.id === row.playerId);
-                    if (!p) return null;
-                    return (
-                      <button
-                        key={row.id}
-                        type="button"
-                        onClick={() => onSelectPlayer(p.id)}
-                        className="broadcast-subpanel flex w-full items-center justify-between px-3.5 py-2 text-left transition-colors hover:border-outline-strong"
-                      >
-                        <div className="flex items-center gap-3">
-                          <ResilientImage
-                            src={p.avatar}
-                            alt={p.name}
-                            className="h-9 w-9 rounded-sm border border-outline-strong object-cover object-top"
-                          />
-                          <div>
-                            <div className="font-sans text-sm font-bold text-on-surface">
-                              {p.name}
-                            </div>
-                            <div className="font-mono text-[10px] text-on-surface-muted">
-                              {p.ign}
-                            </div>
+                {draftedRows.map((row) => {
+                  const p = snapshot.players.find((x) => x.id === row.playerId);
+                  if (!p) return null;
+                  return (
+                    <button
+                      key={row.id}
+                      type="button"
+                      onClick={() => onSelectPlayer(p.id)}
+                      className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-surface-elevated/40"
+                    >
+                      <div className="flex items-center gap-3">
+                        <ResilientImage
+                          src={p.avatar}
+                          alt={p.name}
+                          className="h-9 w-9 rounded-sm border border-outline-strong object-cover object-top"
+                        />
+                        <div>
+                          <div className="font-sans text-sm font-bold text-on-surface">
+                            {p.name}
+                          </div>
+                          <div className="font-mono text-[10px] text-on-surface-muted">
+                            {p.ign}
                           </div>
                         </div>
+                      </div>
 
-                        <div className="text-right font-mono text-xs tabular-nums">
-                          <div className="font-bold text-on-surface">
-                            {formatCroresShort(row.purchasePriceInr)}
-                          </div>
-                          <div className="text-[10px] text-on-surface-muted">
-                            Auction Base: {formatCroresShort(row.auctionBasePriceInr)}
-                          </div>
+                      <div className="text-right font-mono text-xs tabular-nums">
+                        <div className="font-bold text-on-surface">
+                          Paid: {formatCroresShort(row.purchasePriceInr)}
                         </div>
-                      </button>
-                    );
-                  })}
+                        <div className="text-[10px] text-on-surface-muted">
+                          Base: {formatCroresShort(row.auctionBasePriceInr)} • Market:{' '}
+                          <span className="text-gold">{formatCroresShort(p.currentBasePriceInr)}</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
 
-                  {draftedRows.length === 0 && (
+                {draftedRows.length === 0 && (
+                  <div className="p-4">
                     <StatusNotice
                       variant="empty"
                       compact
                       title="No Drafted Players Yet"
-                      description="Run the live auction or record lots in Admin Console to populate this roster."
+                      description="Launch Live Auction Arena to run captain bidding and populate this roster."
                     />
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           );

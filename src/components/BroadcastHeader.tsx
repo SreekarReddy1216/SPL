@@ -4,7 +4,6 @@ import {
   Maximize2,
   RotateCcw,
   Redo2,
-  Shield,
   SlidersHorizontal,
   Undo2,
   Volume2,
@@ -39,7 +38,6 @@ const PUBLIC_NAV_ITEMS: { route: ScreenRoute; label: string }[] = [
 ];
 
 const ARENA_ROUTES: ScreenRoute[] = [
-  'setup',
   'rankings',
   'selection',
   'arena',
@@ -289,21 +287,6 @@ export function BroadcastHeader({
               <Maximize2 className="h-3.5 w-3.5" />
             </button>
           )}
-
-          {/* Separated Admin Workspace Action */}
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            title="Private League Admin Workspace (RBAC)"
-            className={`inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
-              currentRoute === 'admin'
-                ? 'border-primary bg-primary text-on-primary'
-                : 'border-outline-strong bg-surface-card text-on-surface-muted hover:border-primary hover:text-on-surface'
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Admin</span>
-          </button>
         </div>
       </div>
 

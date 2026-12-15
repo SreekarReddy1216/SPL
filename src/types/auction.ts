@@ -6,8 +6,6 @@ export type ScreenRoute =
   | 'players'
   | 'market'
   | 'analytics'
-  | 'admin'
-  | 'setup'
   | 'rankings'
   | 'selection'
   | 'arena'

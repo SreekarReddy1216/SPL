@@ -94,8 +94,82 @@ export function CentralPlayerModal({
           </button>
         </div>
 
+        {/* 3 Separate Price Lifecycle Strip + Appreciation & 4-Factor Summary */}
+        {(() => {
+          const orderedTours = [...snapshot.tournaments].sort((a, b) =>
+            a.createdAt.localeCompare(b.createdAt)
+          );
+          const latestRoster = profile.rosters[profile.rosters.length - 1] ?? null;
+          const prevRoster =
+            profile.rosters.length >= 2 ? profile.rosters[profile.rosters.length - 2] : null;
+          const latestVal = profile.valuations.find((v) => v.status === 'APPROVED') ?? profile.valuations[0];
+          const openingBase = latestRoster?.auctionBasePriceInr ?? player.initialBasePriceInr;
+          const paidPrice =
+            latestRoster?.role === 'DRAFTED' && latestRoster.purchasePriceInr > 0
+              ? latestRoster.purchasePriceInr
+              : null;
+          const anchorPrice = paidPrice ?? openingBase;
+          const deltaInr = player.currentBasePriceInr - anchorPrice;
+          const deltaPct =
+            anchorPrice > 0 ? Number(((deltaInr / anchorPrice) * 100).toFixed(1)) : 0;
+          const latestSeason = latestRoster
+            ? orderedTours.find((t) => t.id === latestRoster.tournamentId)?.season ?? latestRoster.season
+            : 'Opening';
+
+          return (
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="broadcast-subpanel p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
+                  PREV TOUR BASE
+                </div>
+                <div className="mt-1 font-mono text-base font-bold tabular-nums text-on-surface-muted">
+                  {prevRoster
+                    ? `${formatCroresShort(prevRoster.auctionBasePriceInr)} (${prevRoster.season})`
+                    : 'N/A (Debut Season)'}
+                </div>
+              </div>
+              <div className="broadcast-subpanel p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
+                  BASE PRICE ({latestSeason})
+                </div>
+                <div className="mt-1 font-mono text-base font-bold tabular-nums text-on-surface">
+                  {formatCroresShort(openingBase)}
+                </div>
+              </div>
+              <div className="broadcast-subpanel p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
+                  AUCTION PURCHASE PRICE
+                </div>
+                <div className="mt-1 font-mono text-base font-bold tabular-nums text-sky-300">
+                  {paidPrice !== null ? formatCroresShort(paidPrice) : 'Retained Captain'}
+                </div>
+              </div>
+              <div className="broadcast-subpanel p-3">
+                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
+                  CURRENT MARKET ({latestVal ? `${latestVal.breakdown.performanceScore}/100` : 'N/A'})
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-1.5 font-mono text-base font-bold tabular-nums text-gold">
+                  <span>{formatCroresShort(player.currentBasePriceInr)}</span>
+                  <span
+                    className={`text-[11px] ${
+                      deltaInr > 0
+                        ? 'text-emerald-400'
+                        : deltaInr < 0
+                          ? 'text-red-400'
+                          : 'text-on-surface-muted'
+                    }`}
+                  >
+                    ({deltaInr >= 0 ? '+' : ''}
+                    {deltaPct}%)
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Career Summary KPIs */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="broadcast-subpanel p-3">
             <div className="font-mono text-[10px] uppercase text-on-surface-muted">AVG RATING</div>
             <div className="mt-1">
@@ -120,15 +194,6 @@ export function CentralPlayerModal({
               {profile.totalDamageDealt !== null
                 ? profile.totalDamageDealt.toLocaleString('en-IN')
                 : 'N/A'}
-            </div>
-          </div>
-          <div className="broadcast-subpanel p-3">
-            <div className="font-mono text-[10px] uppercase text-on-surface-muted">INITIAL → NOW</div>
-            <div className="mt-1 font-mono text-xs font-bold tabular-nums text-on-surface">
-              {formatCroresShort(player.initialBasePriceInr)} →{' '}
-              <span className="text-gold">
-                {formatCroresShort(player.currentBasePriceInr)}
-              </span>
             </div>
           </div>
         </div>

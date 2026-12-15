@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -244,11 +245,10 @@ export function restoreDatabaseBackupBundle(
 }
 
 export function getAutoBackupDir(dirOverride?: string): string {
-  return (
-    dirOverride ||
-    process.env.SAPL_BACKUP_DIR ||
-    path.resolve(process.cwd(), 'data', 'backups')
-  );
+  if (dirOverride) return dirOverride;
+  if (process.env.SAPL_BACKUP_DIR) return process.env.SAPL_BACKUP_DIR;
+  if (process.env.VERCEL === '1') return path.join(os.tmpdir(), 'sapl-backups');
+  return path.resolve(process.cwd(), 'data', 'backups');
 }
 
 export function writeAutomaticBackup(

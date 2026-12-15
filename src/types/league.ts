@@ -247,6 +247,7 @@ export interface PlayerValueAnalyticsItem {
   teamId: string | null;
   teamName: string | null;
   role: 'CAPTAIN' | 'DRAFTED' | null;
+  previousTournamentBasePriceInr: number | null;
   auctionBasePriceInr: number | null;
   actualPurchasePriceInr: number | null;
   currentBasePriceInr: number;
@@ -284,6 +285,67 @@ export interface TeamValueAnalyticsItem {
   mvpCount: number;
 }
 
+export interface TournamentLeaderboardRow {
+  rank: number;
+  player: LeaguePlayer;
+  teamId: string | null;
+  teamName: string;
+  matchesPlayed: number;
+  totalEliminations: number | null;
+  totalDamageDealt: number | null;
+  avgRating: number | null;
+  mvpCount: number;
+}
+
+export interface CanonicalFinancialSummary {
+  startingPoolInr: number;
+  totalSpentInr: number;
+  remainingPoolInr: number;
+  soldCount: number;
+  totalLots: number;
+  averagePurchasePriceInr: number;
+  highestPurchase: {
+    playerId: string;
+    playerName: string;
+    avatar: string;
+    teamId: string | null;
+    teamName: string | null;
+    priceInr: number;
+  } | null;
+  methodCounts: {
+    normalSold: number;
+    autoSold1x: number;
+    forceBuy2x: number;
+  };
+  tierBreakdown: Array<{
+    tierLabel: 'ELITE' | 'PRO' | 'UNDERGODS';
+    totalCount: number;
+    soldCount: number;
+    totalSpendInr: number;
+    avgPriceInr: number;
+  }>;
+}
+
+export interface CanonicalTournamentComputed {
+  tournamentId: string;
+  seriesScore: {
+    teamAId: string | null;
+    teamBId: string | null;
+    teamAWins: number;
+    teamBWins: number;
+    completedMatches: number;
+    postponedMatches: number;
+    upcomingMatches: number;
+    remainingMatches: number;
+    totalEliminations: number;
+    totalDamageDealt: number | null;
+  };
+  financialSummary: CanonicalFinancialSummary;
+  teams: TeamValueAnalyticsItem[];
+  players: PlayerValueAnalyticsItem[];
+  leaderboard: TournamentLeaderboardRow[];
+}
+
 export interface LeagueSnapshot {
   backendConnected: boolean;
   serverTime: string;
@@ -302,4 +364,6 @@ export interface LeagueSnapshot {
   matches: LeagueMatchRecord[];
   valuations: PlayerValuationRecord[];
   auditLogs: AuditLogRecord[];
+  computedByTournament?: Record<string, CanonicalTournamentComputed>;
+  allTimeLeaderboard?: TournamentLeaderboardRow[];
 }

@@ -1,8 +1,10 @@
 import type {
+  AuctionLotRecord,
   LeagueMatchRecord,
   LeaguePlayer,
   MarketTrend,
   TournamentRecord,
+  TournamentRosterRecord,
   ValuationBreakdown,
   ValuationRuleRecord,
 } from '../src/types/league';
@@ -155,6 +157,54 @@ export interface FourFactorValuationContext {
   currentTournament?: TournamentRecord | null;
   allTournaments?: TournamentRecord[];
   allCompletedMatches?: LeagueMatchRecord[];
+  rosters?: TournamentRosterRecord[];
+  auctionLots?: AuctionLotRecord[];
+}
+
+/**
+ * Resolves the authoritative valuation anchor for each player within a tournament:
+ * 1. Winning auction purchase price in this tournament (DRAFTED roster / SOLD lot > 0).
+ * 2. Retained captain opening/base price for this tournament (explicit initial or prior-season market carryover).
+ * 3. Explicit initial base price rule for un-auctioned / debut players (never invented).
+ */
+export function resolveTournamentValuationAnchors(params: {
+  players: LeaguePlayer[];
+  tournamentId: string;
+  rosters?: TournamentRosterRecord[];
+  auctionLots?: AuctionLotRecord[];
+}): Record<string, number> {
+  const { players, tournamentId, rosters = [], auctionLots = [] } = params;
+  const rosterByPlayer = new Map(
+    rosters.filter((r) => r.tournamentId === tournamentId).map((r) => [r.playerId, r])
+  );
+  const soldLotByPlayer = new Map(
+    auctionLots
+      .filter(
+        (l) =>
+          l.tournamentId === tournamentId &&
+          l.status === 'SOLD' &&
+          l.purchasePriceInr !== null &&
+          l.purchasePriceInr > 0
+      )
+      .map((l) => [l.playerId, l])
+  );
+
+  const anchors: Record<string, number> = {};
+  for (const player of players) {
+    const r = rosterByPlayer.get(player.id);
+    const sold = soldLotByPlayer.get(player.id);
+
+    if (r && r.role === 'DRAFTED' && r.purchasePriceInr > 0) {
+      anchors[player.id] = r.purchasePriceInr;
+    } else if (sold && sold.purchasePriceInr !== null && sold.purchasePriceInr > 0) {
+      anchors[player.id] = sold.purchasePriceInr;
+    } else if (r && r.auctionBasePriceInr > 0) {
+      anchors[player.id] = r.auctionBasePriceInr;
+    } else {
+      anchors[player.id] = player.initialBasePriceInr;
+    }
+  }
+  return anchors;
 }
 
 /**
@@ -255,6 +305,18 @@ export function calculatePostMatchValuationProposals(
   const fullSamples = Math.max(1, rules.minMatchesFullWeight ?? 4);
   const smoothingFactor = clamp(rules.smoothingFactor ?? 0.65, 0.1, 1);
 
+  const resolvedAnchors =
+    anchorPriceByPlayer && Object.keys(anchorPriceByPlayer).length > 0
+      ? anchorPriceByPlayer
+      : context?.rosters || context?.auctionLots
+        ? resolveTournamentValuationAnchors({
+            players,
+            tournamentId: currentTourId,
+            rosters: context?.rosters,
+            auctionLots: context?.auctionLots,
+          })
+        : undefined;
+
   return activePlayers.map((item) => {
     // 1. Eliminations (Kills) [0..1]
     const fElim: number | null =
@@ -342,13 +404,15 @@ export function calculatePostMatchValuationProposals(
     );
 
     const oldPrice =
-      anchorPriceByPlayer?.[item.player.id] ?? item.player.currentBasePriceInr;
+      resolvedAnchors?.[item.player.id] ?? item.player.currentBasePriceInr;
     const rawNewPrice = oldPrice * (1 + rawPct / 100);
     const step = Math.max(1_000_000, rules.stepInr);
+    const effectiveMinFloor = Math.min(rules.minFloorInr, oldPrice);
+    const effectiveMaxCap = Math.max(rules.maxCapInr, oldPrice);
     const snappedPrice = clamp(
       Math.round(rawNewPrice / step) * step,
-      rules.minFloorInr,
-      rules.maxCapInr
+      effectiveMinFloor,
+      effectiveMaxCap
     );
 
     const actualChangePct =

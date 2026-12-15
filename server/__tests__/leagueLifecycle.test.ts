@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import type http from 'node:http';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import zlib from 'node:zlib';
 import {
   computeCentralPlayerProfile,
   computePlayerValueAnalytics,
@@ -17,10 +18,14 @@ import {
   exportTeamInvestmentCSV,
   exportTournamentSummaryCSV,
   exportValuationHistoryCSV,
+  getCanonicalTournamentComputed,
 } from '../../src/engine/leagueAnalytics';
+import { leagueSnapshotToGameAnalyticsState } from '../../src/services/leagueApi';
 import type { LeagueSnapshot } from '../../src/types/league';
 import { createLeagueDatabase } from '../db';
 import { createApp } from '../routes';
+import { createTursoSyncedDatabase } from '../tursoSync';
+import { handleVercelApiRequest, resetVercelAppCacheForTests } from '../vercelApp';
 
 async function startTestServer(dbPath = ':memory:') {
   const db = createLeagueDatabase(dbPath);
@@ -351,9 +356,10 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     assert.ok(s2SreekarVal);
     assert.ok(s2SreekarVal.breakdown.priorMatchesCount >= 2);
     assert.equal(s2SreekarVal.breakdown.factorScores.priorRecordScore, 100);
+    assert.equal(s2SreekarVal.oldBasePriceInr, 30 * CR); // Anchored at Season 2 purchase price (₹30 Cr)
 
     assert.match(exportTeamInvestmentCSV(finalSnap, 'tour_spl_s1'), /TEAM ACE/);
-    assert.match(exportMarketAndRoiCSV(finalSnap, 'tour_spl_s1'), /Sreekar.*200000000,270000000,70000000,35%/);
+    assert.match(exportMarketAndRoiCSV(finalSnap, 'tour_spl_s1'), /Sreekar.*200000000,325000000,125000000,62\.5%/);
 
     // 7. Database Integrity, Checksummed Backup & Atomic Restore Recovery
     // RBAC guard: unauthenticated & viewer requests must fail
@@ -362,20 +368,20 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const viewerBackup = await reqJson(baseUrl, '/api/admin/db/backup', { token: viewerToken });
     assert.equal(viewerBackup.status, 403);
 
-    // Admin integrity check passes cleanly (schema v7, 0 FK violations)
+    // Admin integrity check passes cleanly (schema v8, 0 FK violations)
     const intRes = await reqJson(baseUrl, '/api/admin/db/integrity', { token });
     assert.equal(intRes.status, 200);
     assert.equal(intRes.json.healthy, true);
-    assert.equal(intRes.json.schemaVersion, 7);
+    assert.equal(intRes.json.schemaVersion, 8);
     assert.equal(intRes.json.foreignKeyViolations, 0);
-    assert.equal(intRes.json.migrations.length, 7);
+    assert.equal(intRes.json.migrations.length, 8);
 
     // Export verified checksummed backup of Season 1 + Season 2 state
     const backupRes = await reqJson(baseUrl, '/api/admin/db/backup', { token });
     assert.equal(backupRes.status, 200);
     const backupBundle = backupRes.json;
     assert.equal(backupBundle.backupFormatVersion, 1);
-    assert.equal(backupBundle.schemaVersion, 7);
+    assert.equal(backupBundle.schemaVersion, 8);
     assert.equal(backupBundle.counts.tournaments, 2);
 
     // Create a post-backup Season 3 tournament so restore clearly rolls state back cleanly
@@ -470,8 +476,8 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
       body: legacyBundle,
     });
     assert.equal(legacyRestore.status, 200);
-    assert.equal(legacyRestore.json.report.schemaVersion, 7);
-    assert.equal(legacyRestore.json.report.migrations.length, 7);
+    assert.equal(legacyRestore.json.report.schemaVersion, 8);
+    assert.equal(legacyRestore.json.report.migrations.length, 8);
   } finally {
     server.close();
     db.close();
@@ -656,14 +662,15 @@ test('Unified Live Auction SQLite Transactions, 409 Optimistic Concurrency, Medi
     assert.equal(mediaFetch.status, 200);
     assert.equal(mediaFetch.headers.get('content-type'), 'image/png');
 
-    // Re-hydrated live session preserves exact player SOLD status and next version
+    // Re-hydrated live session preserves exact player SOLD status, synced avatar, and bumped version
     const restartedLive = await reqJson(srv1.baseUrl, `/api/tournaments/${tourId}/live-auction`);
     assert.equal(restartedLive.status, 200);
-    assert.equal(restartedLive.json.session.version, ver);
-    assert.equal(
-      restartedLive.json.session.state.players.find((p: any) => p.name === 'Ankur')?.status,
-      'SOLD'
+    assert.equal(restartedLive.json.session.version, ver + 1);
+    const restartedAnkur = restartedLive.json.session.state.players.find(
+      (p: any) => p.name === 'Ankur'
     );
+    assert.equal(restartedAnkur?.status, 'SOLD');
+    assert.equal(restartedAnkur?.avatar, uploadedMediaUrl);
   } finally {
     srv1.server.close();
     srv1.db.close();
@@ -861,5 +868,589 @@ test('Automated Auto-Published Performance & Market Price Engine: Immediate Matc
     if (prevBk !== undefined) process.env.SAPL_BACKUP_DIR = prevBk;
     else delete process.env.SAPL_BACKUP_DIR;
     fs.rmSync(bkTmp, { recursive: true, force: true });
+  }
+});
+
+test('Cross-Page Canonical Consistency, Live Session Sync & Multi-Season Isolation', async () => {
+  const { db, server, baseUrl } = await startTestServer(':memory:');
+  const CR = 10_000_000;
+  try {
+    // 1. Public snapshot consistency check on verified Season 1 data
+    const pubRes = await reqJson(baseUrl, '/api/league/snapshot');
+    assert.equal(pubRes.status, 200);
+    const snap = pubRes.json as LeagueSnapshot;
+
+    // Public response must redact admin auditLogs & valuationConfig while exposing canonical computed stats
+    assert.equal(snap.auditLogs.length, 0);
+    assert.ok(snap.computedByTournament?.tour_spl_s1);
+
+    const canonicalS1 = getCanonicalTournamentComputed(snap, 'tour_spl_s1');
+    const liveS1 = await reqJson(baseUrl, '/api/tournaments/tour_spl_s1/live-auction');
+    assert.equal(liveS1.status, 200);
+
+    // Finance consistency across Canonical Summary, Live Session, Team Analytics & Lots
+    assert.equal(canonicalS1.financialSummary.totalSpentInr, 145 * CR);
+    assert.equal(canonicalS1.financialSummary.remainingPoolInr, 55 * CR);
+    assert.equal(canonicalS1.financialSummary.startingPoolInr, 200 * CR);
+    assert.equal(canonicalS1.financialSummary.soldCount, 8);
+    assert.equal(canonicalS1.financialSummary.totalLots, 8);
+
+    const liveTeams = Object.values(liveS1.json.session.state.teams) as Array<{
+      id: string;
+      spent: number;
+      purse: number;
+    }>;
+    const liveSpent = liveTeams.reduce((s, t) => s + t.spent, 0);
+    assert.equal(liveSpent, canonicalS1.financialSummary.totalSpentInr);
+
+    const teamInt = canonicalS1.teams.find((t) => t.team.id === 'intrepid')!;
+    const teamAce = canonicalS1.teams.find((t) => t.team.id === 'ace')!;
+    assert.equal(teamInt.totalSpentInr, 93 * CR);
+    assert.equal(teamInt.remainingBudgetInr, 7 * CR);
+    assert.equal(teamAce.totalSpentInr, 52 * CR);
+    assert.equal(teamAce.remainingBudgetInr, 48 * CR);
+
+    // Game Analytics engine derivation vs canonical tournament match metrics
+    const gaS1 = leagueSnapshotToGameAnalyticsState(snap, 'tour_spl_s1');
+    assert.equal(gaS1.players.length, 10);
+    const acePlayerIds = new Set(gaS1.players.filter((p) => p.teamId === 'ace').map((p) => p.id));
+    const intPlayerIds = new Set(gaS1.players.filter((p) => p.teamId === 'intrepid').map((p) => p.id));
+    const aceTotalElims = gaS1.matches
+      .filter((m) => m.status === 'COMPLETED')
+      .reduce(
+        (s, m) =>
+          s + m.playerStats.filter((ps) => acePlayerIds.has(ps.playerId)).reduce((psSum, ps) => psSum + (ps.eliminations ?? 0), 0),
+        0
+      );
+    const intTotalElims = gaS1.matches
+      .filter((m) => m.status === 'COMPLETED')
+      .reduce(
+        (s, m) =>
+          s +
+          m.playerStats.filter((ps) => intPlayerIds.has(ps.playerId)).reduce((psSum, ps) => psSum + (ps.eliminations ?? 0), 0),
+        0
+      );
+    assert.equal(aceTotalElims, 103);
+    assert.equal(intTotalElims, 109);
+    assert.equal(aceTotalElims + intTotalElims, canonicalS1.seriesScore.totalEliminations);
+
+    // Every rostered player matches identically across Leaderboard, Central Profile, Market Analytics & Game Analytics
+    for (const lbRow of canonicalS1.leaderboard) {
+      const prof = computeCentralPlayerProfile(snap, lbRow.player.id);
+      const marketRow = canonicalS1.players.find((p) => p.player.id === lbRow.player.id);
+      const gaPlayerElims = gaS1.matches
+        .filter((m) => m.status === 'COMPLETED')
+        .reduce(
+          (s, m) => s + (m.playerStats.find((ps) => ps.playerId === lbRow.player.id)?.eliminations ?? 0),
+          0
+        );
+      assert.ok(prof);
+      assert.equal(prof.totalEliminations, lbRow.totalEliminations);
+      assert.equal(gaPlayerElims, lbRow.totalEliminations);
+      assert.equal(prof.totalMvps, lbRow.mvpCount);
+      if (marketRow) {
+        assert.equal(marketRow.player.currentBasePriceInr, prof.player.currentBasePriceInr);
+        const rosterRow = snap.rosters.find(
+          (r) => r.tournamentId === 'tour_spl_s1' && r.playerId === lbRow.player.id
+        );
+        if (rosterRow?.role === 'DRAFTED') {
+          assert.equal(marketRow.actualPurchasePriceInr, rosterRow.purchasePriceInr);
+        }
+      }
+    }
+
+    // 2. Admin manual auction transaction in Season 2 must synchronously update live_auction_sessions
+    const login = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'SAPL@2026' },
+    });
+    assert.equal(login.status, 200);
+    const token = login.json.token;
+
+    const createS2 = await reqJson(baseUrl, '/api/tournaments', {
+      method: 'POST',
+      token,
+      body: {
+        name: 'SAPL Consistency Season 2',
+        season: 'Season 2',
+        format: 'Best of 5 • First to 3 Wins',
+        totalMatches: 5,
+        winsToChampionship: 3,
+        defaultPurseInr: 100 * CR,
+        maxDraftedPerTeam: 4,
+        teamAssignments: [
+          { teamId: 'ace', captainPlayerId: 'player_arpit', budgetInr: 100 * CR },
+          { teamId: 'intrepid', captainPlayerId: 'player_ajay', budgetInr: 100 * CR },
+        ],
+      },
+    });
+    assert.equal(createS2.status, 201);
+    const s2Id = createS2.json.tournamentId as string;
+
+    const createAuc = await reqJson(baseUrl, '/api/auctions', {
+      method: 'POST',
+      token,
+      body: {
+        tournamentId: s2Id,
+        name: 'Season 2 Manual Sync Auction',
+      },
+    });
+    assert.equal(createAuc.status, 201);
+    const aucId = createAuc.json.auctionId as string;
+    const initAucSnap = createAuc.json.snapshot as LeagueSnapshot;
+    const sreekarLot = initAucSnap.auctionLots.find(
+      (l) => l.auctionId === aucId && l.playerId === 'player_sreekar'
+    )!;
+    assert.ok(sreekarLot);
+
+    // Fetch live session first so row exists, then transact a manual lot via REST API
+    const liveS2Before = await reqJson(baseUrl, `/api/tournaments/${s2Id}/live-auction`);
+    assert.equal(liveS2Before.status, 200);
+
+    const transact = await reqJson(baseUrl, `/api/auctions/${aucId}/lots/${sreekarLot.id}/transact`, {
+      method: 'POST',
+      token,
+      body: {
+        status: 'SOLD',
+        winningTeamId: 'ace',
+        purchasePriceInr: 30 * CR,
+      },
+    });
+    assert.equal(transact.status, 200);
+
+    // Live session & canonical snapshot must immediately reflect Sreekar SOLD for ₹30 Cr to Team Ace!
+    const liveS2After = await reqJson(baseUrl, `/api/tournaments/${s2Id}/live-auction`);
+    assert.equal(liveS2After.status, 200);
+    const liveSreekar = liveS2After.json.session.state.players.find(
+      (p: any) => p.name === 'Sreekar'
+    );
+    assert.equal(liveSreekar?.status, 'SOLD');
+    assert.equal(liveSreekar?.soldPrice, 30 * CR);
+
+    const snapS2 = transact.json.snapshot as LeagueSnapshot;
+    const canonicalS2 = getCanonicalTournamentComputed(snapS2, s2Id);
+    assert.equal(canonicalS2.financialSummary.totalSpentInr, 30 * CR);
+    assert.equal(canonicalS2.financialSummary.remainingPoolInr, 170 * CR);
+
+    // Game Analytics for Season 2 must ONLY contain Season 2's 5 UPCOMING matches — zero Season 1 leak!
+    const gaS2 = leagueSnapshotToGameAnalyticsState(snapS2, s2Id);
+    assert.equal(gaS2.matches.length, 5);
+    assert.ok(
+      gaS2.matches.every(
+        (m) =>
+          m.status === 'UPCOMING' &&
+          m.winnerId === null &&
+          m.playerStats.every((ps) => ps.eliminations === null && ps.damageDealt === null)
+      )
+    );
+    assert.equal(gaS2.players.length, 3); // Arpit (cap), Ajay (cap), Sreekar (sold)
+  } finally {
+    server.close();
+    db.close();
+  }
+});
+
+test('Multi-Client Simultaneous SSE Synchronization & Gzip Response Compression', async () => {
+  const { db, server, baseUrl } = await startTestServer(':memory:');
+
+  const connectSseClient = () =>
+    new Promise<{ events: any[]; close: () => void }>((resolve, reject) => {
+      const events: any[] = [];
+      const req = http.get(`${baseUrl}/api/events`, (res) => {
+        if (res.statusCode !== 200) {
+          reject(new Error(`Unexpected SSE status ${res.statusCode}`));
+          return;
+        }
+        let buf = '';
+        let resolved = false;
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => {
+          buf += chunk;
+          const frames = buf.split('\n\n');
+          buf = frames.pop() ?? '';
+          for (const frame of frames) {
+            for (const line of frame.split('\n')) {
+              if (line.startsWith('data: ')) {
+                events.push(JSON.parse(line.slice(6)));
+              }
+            }
+          }
+          if (!resolved && events.some((e) => e.type === 'league:connected')) {
+            resolved = true;
+            resolve({
+              events,
+              close: () => {
+                req.destroy();
+                res.destroy();
+              },
+            });
+          }
+        });
+      });
+      req.on('error', () => {
+        // Closed intentionally on cleanup
+      });
+    });
+
+  const c1 = await connectSseClient();
+  const c2 = await connectSseClient();
+  const c3 = await connectSseClient();
+
+  try {
+    // 1. Verify all 3 simultaneous clients are registered on /api/health
+    const healthRes = await reqJson(baseUrl, '/api/health');
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.json.clients, 3);
+
+    // 2. Verify gzip compression on /api/league/snapshot
+    const gzipMetrics = await new Promise<{
+      encoding: string | undefined;
+      compressedBytes: number;
+      rawBytes: number;
+    }>((resolve, reject) => {
+      http
+        .get(`${baseUrl}/api/league/snapshot`, { headers: { 'Accept-Encoding': 'gzip' } }, (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (d) => chunks.push(d));
+          res.on('end', () => {
+            const gz = Buffer.concat(chunks);
+            const raw = zlib.gunzipSync(gz);
+            JSON.parse(raw.toString('utf8'));
+            resolve({
+              encoding: res.headers['content-encoding'],
+              compressedBytes: gz.length,
+              rawBytes: raw.length,
+            });
+          });
+        })
+        .on('error', reject);
+    });
+    assert.equal(gzipMetrics.encoding, 'gzip');
+    assert.ok(gzipMetrics.compressedBytes < gzipMetrics.rawBytes * 0.5);
+
+    // 3. Trigger an admin mutation & verify ALL 3 simultaneous SSE clients receive the broadcast!
+    const login = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'SAPL@2026' },
+    });
+    assert.equal(login.status, 200);
+    const token = login.json.token;
+
+    const CR = 10_000_000;
+    const mutRes = await reqJson(baseUrl, '/api/players/player_vansh/market-override', {
+      method: 'POST',
+      token,
+      body: { overridePriceInr: 14 * CR, reason: 'SSE Multi-Client Sync Verification' },
+    });
+    assert.equal(mutRes.status, 200);
+
+    // Wait briefly for socket delivery across all 3 listeners
+    await new Promise((r) => setTimeout(r, 120));
+    for (const [idx, client] of [c1, c2, c3].entries()) {
+      assert.ok(
+        client.events.some((e) => e.type === 'valuation:updated'),
+        `SSE client ${idx + 1} did not receive valuation:updated event`
+      );
+    }
+
+    // 4. Close 1 client cleanly and verify health reports 2 active clients while remaining 2 keep receiving events
+    c1.close();
+    await new Promise((r) => setTimeout(r, 80));
+    const afterDrop = await reqJson(baseUrl, '/api/health');
+    assert.equal(afterDrop.json.clients, 2);
+
+    const mut2 = await reqJson(baseUrl, '/api/players/player_sai/market-override', {
+      method: 'POST',
+      token,
+      body: { overridePriceInr: 16 * CR, reason: 'Second SSE Check After Client Drop' },
+    });
+    assert.equal(mut2.status, 200);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(c2.events.filter((e) => e.type === 'valuation:updated').length, 2);
+    assert.equal(c3.events.filter((e) => e.type === 'valuation:updated').length, 2);
+  } finally {
+    c1.close();
+    c2.close();
+    c3.close();
+    server.close();
+    db.close();
+  }
+});
+
+test('Turso/libSQL Cross-Instance Serverless Persistence, Env Config & Error Handling', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sapl-turso-test-'));
+  const libsqlFile = path.join(tmpDir, 'remote_turso_sim.sqlite');
+  const tursoUrl = `file:${libsqlFile}`;
+  const CR = 10_000_000;
+
+  let lambdaA: Awaited<ReturnType<typeof createTursoSyncedDatabase>> | null = null;
+  let lambdaB: Awaited<ReturnType<typeof createTursoSyncedDatabase>> | null = null;
+  let srvA: http.Server | null = null;
+  let srvB: http.Server | null = null;
+
+  const prevUrl = process.env.TURSO_DATABASE_URL;
+  const prevToken = process.env.TURSO_AUTH_TOKEN;
+  const prevAdminPwd = process.env.ADMIN_PASSWORD;
+
+  try {
+    // 1. Verify missing TURSO_DATABASE_URL produces clear 503 JSON error (never phantom fake data)
+    delete process.env.TURSO_DATABASE_URL;
+    resetVercelAppCacheForTests();
+    let errorStatus = 200;
+    let errorBody: any = null;
+    await handleVercelApiRequest({ method: 'GET', url: '/api/health', headers: {} } as any, {
+      headersSent: false,
+      status(code: number) {
+        errorStatus = code;
+        return this;
+      },
+      json(body: any) {
+        errorBody = body;
+        return this;
+      },
+      once() {
+        return this;
+      },
+    } as any);
+    assert.equal(errorStatus, 503);
+    assert.ok(String(errorBody?.error || '').includes('TURSO_DATABASE_URL'));
+
+    // 2. Initialize Lambda A & Lambda B sharing the exact same libSQL store (different local cache files!)
+    process.env.ADMIN_PASSWORD = 'VercelProdPassword!99';
+    lambdaA = await createTursoSyncedDatabase({
+      tursoUrl,
+      localCachePath: path.join(tmpDir, 'lambdaA_cache.sqlite'),
+      seedSourceDbPath: path.join(tmpDir, 'nonexistent_seed.sqlite'),
+    });
+    const appA = createApp(lambdaA.db, { tursoSync: lambdaA.syncManager });
+    srvA = await new Promise<http.Server>((resolve) => {
+      const s = appA.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const portA = (srvA.address() as any).port;
+    const baseA = `http://127.0.0.1:${portA}`;
+
+    lambdaB = await createTursoSyncedDatabase({
+      tursoUrl,
+      localCachePath: path.join(tmpDir, 'lambdaB_cache.sqlite'),
+    });
+    const appB = createApp(lambdaB.db, { tursoSync: lambdaB.syncManager });
+    srvB = await new Promise<http.Server>((resolve) => {
+      const s = appB.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const portB = (srvB.address() as any).port;
+    const baseB = `http://127.0.0.1:${portB}`;
+
+    // Verify Season 1 preserved cleanly on Turso/libSQL & ADMIN_PASSWORD env override works
+    const hA = await reqJson(baseA, '/api/health');
+    assert.equal(hA.status, 200);
+    assert.equal(hA.json.db, 'turso-libsql');
+
+    const loginA = await reqJson(baseA, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: 'VercelProdPassword!99' },
+    });
+    assert.equal(loginA.status, 200);
+    const token = loginA.json.token;
+
+    // 3. Mutate via Lambda A -> commits to libSQL -> verify Lambda B sees it automatically on next request!
+    const overrideRes = await reqJson(baseA, '/api/players/player_sreekar/market-override', {
+      method: 'POST',
+      token,
+      body: { overridePriceInr: 28 * CR, reason: 'Cross-Lambda Turso Persistence Check' },
+    });
+    assert.equal(overrideRes.status, 200);
+
+    const snapFromB = await reqJson(baseB, '/api/league/snapshot');
+    assert.equal(snapFromB.status, 200);
+    const sreekarB = (snapFromB.json as LeagueSnapshot).players.find(
+      (p) => p.id === 'player_sreekar'
+    );
+    assert.equal(sreekarB?.currentBasePriceInr, 28 * CR);
+
+    // Season 1 ₹145 Cr spend preserved untouched across lambdas!
+    const s1ComputedB = getCanonicalTournamentComputed(snapFromB.json as LeagueSnapshot, 'tour_spl_s1');
+    assert.equal(s1ComputedB.financialSummary.totalSpentInr, 145 * CR);
+  } finally {
+    srvA?.close();
+    srvB?.close();
+    lambdaA?.close();
+    lambdaB?.close();
+    if (prevUrl !== undefined) process.env.TURSO_DATABASE_URL = prevUrl;
+    else delete process.env.TURSO_DATABASE_URL;
+    if (prevToken !== undefined) process.env.TURSO_AUTH_TOKEN = prevToken;
+    else delete process.env.TURSO_AUTH_TOKEN;
+    if (prevAdminPwd !== undefined) process.env.ADMIN_PASSWORD = prevAdminPwd;
+    else delete process.env.ADMIN_PASSWORD;
+    resetVercelAppCacheForTests();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Purchase-Price-Anchored Valuation Lifecycle, Non-Compounding Match Re-Saves & Season 2 Carryover', async () => {
+  const { db, server, baseUrl } = await startTestServer(':memory:');
+  const CR = 10_000_000;
+  try {
+    // 1. Verify Season 1 winning purchase prices are untouched AND serve as APPROVED valuation anchors
+    const res1 = await reqJson(baseUrl, '/api/league/snapshot');
+    assert.equal(res1.status, 200);
+    const s1 = res1.json as LeagueSnapshot;
+
+    const expectedS1Paid: Record<string, { base: number; paid: number; minMarket: number }> = {
+      player_ankur: { base: 25 * CR, paid: 44 * CR, minMarket: 44 * CR },
+      player_harsh: { base: 10 * CR, paid: 22 * CR, minMarket: 22 * CR },
+      player_sreekar: { base: 20 * CR, paid: 20 * CR, minMarket: 20 * CR },
+      player_manish: { base: 8 * CR, paid: 17 * CR, minMarket: 17 * CR },
+      player_sai: { base: 15 * CR, paid: 15 * CR, minMarket: 15 * CR },
+      player_vansh: { base: 10 * CR, paid: 10 * CR, minMarket: 10 * CR },
+      player_deepak: { base: 5 * CR, paid: 10 * CR, minMarket: 10 * CR },
+      player_prashanth: { base: 5 * CR, paid: 7 * CR, minMarket: 7 * CR },
+    };
+
+    for (const [pid, exp] of Object.entries(expectedS1Paid)) {
+      const roster = s1.rosters.find((r) => r.tournamentId === 'tour_spl_s1' && r.playerId === pid)!;
+      assert.equal(roster.auctionBasePriceInr, exp.base);
+      assert.equal(roster.purchasePriceInr, exp.paid);
+      const val = s1.valuations.find(
+        (v) => v.tournamentId === 'tour_spl_s1' && v.playerId === pid && v.status === 'APPROVED'
+      )!;
+      assert.ok(val, `Missing APPROVED valuation for ${pid}`);
+      assert.equal(val.oldBasePriceInr, exp.paid, `${pid} valuation must anchor at purchase price!`);
+    }
+
+    const s1HarshPlayer = s1.players.find((p) => p.id === 'player_harsh')!;
+    const s1AnkurPlayer = s1.players.find((p) => p.id === 'player_ankur')!;
+    const s1SreekarPlayer = s1.players.find((p) => p.id === 'player_sreekar')!;
+    assert.ok(s1AnkurPlayer.currentBasePriceInr > 44 * CR); // Appreciated above 44 Cr paid!
+    assert.ok(s1HarshPlayer.currentBasePriceInr > 22 * CR); // Appreciated above 22 Cr paid!
+
+    // Retained captains follow explicit base price rule (15 Cr)
+    const ajayVal = s1.valuations.find(
+      (v) => v.tournamentId === 'tour_spl_s1' && v.playerId === 'player_ajay' && v.status === 'APPROVED'
+    )!;
+    assert.equal(ajayVal.oldBasePriceInr, 15 * CR);
+
+    // 2. Save Match 3 in Season 1 -> anchors MUST remain 44 / 22 / 20 Cr (ZERO compounding on previous gain!)
+    const login = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'SAPL@2026' },
+    });
+    assert.equal(login.status, 200);
+    const token = login.json.token;
+
+    const m3 = s1.matches.find((m) => m.tournamentId === 'tour_spl_s1' && m.matchNumber === 3)!;
+    const m3Save = await reqJson(baseUrl, `/api/matches/${m3.id}`, {
+      method: 'PUT',
+      token,
+      body: {
+        status: 'COMPLETED',
+        published: true,
+        winnerTeamId: 'intrepid',
+        mvpPlayerIds: ['player_ankur'],
+        performances: [
+          { playerId: 'player_ankur', teamId: 'intrepid', eliminations: 16 },
+          { playerId: 'player_harsh', teamId: 'intrepid', eliminations: 14 },
+          { playerId: 'player_sreekar', teamId: 'ace', eliminations: 10 },
+        ],
+      },
+    });
+    assert.equal(m3Save.status, 200);
+    const snapAfterM3 = m3Save.json.snapshot as LeagueSnapshot;
+    const ankurM3Val = snapAfterM3.valuations.find(
+      (v) => v.matchId === m3.id && v.playerId === 'player_ankur' && v.status === 'APPROVED'
+    )!;
+    assert.equal(ankurM3Val.oldBasePriceInr, 44 * CR); // NEVER compounded onto 45 Cr!
+
+    // Save Season 1 final current market price for Sreekar before starting Season 2
+    const s1FinalSreekarMarket = snapAfterM3.players.find((p) => p.id === 'player_sreekar')!.currentBasePriceInr;
+
+    // 3. Start Season 2 -> Auction lot & opening base MUST carry over Season 1 final current market price!
+    const createS2 = await reqJson(baseUrl, '/api/tournaments', {
+      method: 'POST',
+      token,
+      body: {
+        name: 'SAPL Carryover Season 2',
+        season: 'Season 2',
+        format: 'Best of 5 • First to 3 Wins',
+        totalMatches: 5,
+        winsToChampionship: 3,
+        defaultPurseInr: 100 * CR,
+        maxDraftedPerTeam: 4,
+        teamAssignments: [
+          { teamId: 'ace', captainPlayerId: 'player_arpit', budgetInr: 100 * CR },
+          { teamId: 'intrepid', captainPlayerId: 'player_ajay', budgetInr: 100 * CR },
+        ],
+      },
+    });
+    assert.equal(createS2.status, 201);
+    const s2Id = createS2.json.tournamentId as string;
+
+    const aucS2 = await reqJson(baseUrl, '/api/auctions', {
+      method: 'POST',
+      token,
+      body: { tournamentId: s2Id, name: 'Season 2 Draft' },
+    });
+    assert.equal(aucS2.status, 201);
+    const aucS2Id = aucS2.json.auctionId as string;
+    const aucS2Snap = aucS2.json.snapshot as LeagueSnapshot;
+    const s2SreekarLot = aucS2Snap.auctionLots.find(
+      (l) => l.auctionId === aucS2Id && l.playerId === 'player_sreekar'
+    )!;
+    assert.equal(s2SreekarLot.basePriceInr, s1FinalSreekarMarket);
+
+    // 4. Captain purchases Sreekar in Season 2 for ₹32 Cr -> Season 2 valuations must anchor from ₹32 Cr!
+    const buySreekarS2 = await reqJson(
+      baseUrl,
+      `/api/auctions/${aucS2Id}/lots/${s2SreekarLot.id}/transact`,
+      {
+        method: 'POST',
+        token,
+        body: { status: 'SOLD', winningTeamId: 'ace', purchasePriceInr: 32 * CR },
+      }
+    );
+    assert.equal(buySreekarS2.status, 200);
+    const s2AfterBuy = buySreekarS2.json.snapshot as LeagueSnapshot;
+
+    // Verify 3 separate price columns on PlayerValueAnalytics for Season 2 before Match 1
+    const s2PlayerAnalyticsPre = computePlayerValueAnalytics(s2AfterBuy, s2Id);
+    const s2SreekarPre = s2PlayerAnalyticsPre.find((p) => p.player.id === 'player_sreekar')!;
+    assert.equal(s2SreekarPre.previousTournamentBasePriceInr, 20 * CR); // Season 1 opening base
+    assert.equal(s2SreekarPre.auctionBasePriceInr, s1FinalSreekarMarket); // Season 2 opening base
+    assert.equal(s2SreekarPre.actualPurchasePriceInr, 32 * CR); // Season 2 winning bid
+
+    const s2M1 = s2AfterBuy.matches.find((m) => m.tournamentId === s2Id && m.matchNumber === 1)!;
+    const s2M1Save = await reqJson(baseUrl, `/api/matches/${s2M1.id}`, {
+      method: 'PUT',
+      token,
+      body: {
+        status: 'COMPLETED',
+        published: true,
+        winnerTeamId: 'ace',
+        mvpPlayerIds: ['player_sreekar'],
+        performances: [
+          { playerId: 'player_sreekar', teamId: 'ace', eliminations: 20 },
+          { playerId: 'player_ajay', teamId: 'intrepid', eliminations: 4 },
+        ],
+      },
+    });
+    assert.equal(s2M1Save.status, 200);
+    const s2PostMatch = s2M1Save.json.snapshot as LeagueSnapshot;
+    const s2SreekarVal = s2PostMatch.valuations.find(
+      (v) => v.tournamentId === s2Id && v.playerId === 'player_sreekar' && v.status === 'APPROVED'
+    )!;
+    assert.equal(s2SreekarVal.oldBasePriceInr, 32 * CR); // Season 2 anchored strictly from Season 2 winning bid!
+
+    // Season 1 Sreekar purchase price (20 Cr) & Ankur purchase price (44 Cr) MUST remain untouched!
+    assert.equal(
+      s2PostMatch.rosters.find((r) => r.tournamentId === 'tour_spl_s1' && r.playerId === 'player_sreekar')!.purchasePriceInr,
+      20 * CR
+    );
+    assert.equal(
+      s2PostMatch.rosters.find((r) => r.tournamentId === 'tour_spl_s1' && r.playerId === 'player_ankur')!.purchasePriceInr,
+      44 * CR
+    );
+    assert.equal(s1SreekarPlayer.initialBasePriceInr, 20 * CR);
+  } finally {
+    server.close();
+    db.close();
   }
 });

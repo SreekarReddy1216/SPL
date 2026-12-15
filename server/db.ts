@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import {
+  buildCanonicalTournamentComputed,
+  computeTournamentLeaderboard,
+} from '../src/engine/leagueAnalytics';
 import type {
   AuctionBidRecord,
   AuctionEventRecord,
   AuctionLotRecord,
   AuctionSessionRecord,
   AuditLogRecord,
+  CanonicalTournamentComputed,
   CaptainHistoryRecord,
   LeagueMatchRecord,
   LeaguePlayer,
@@ -24,10 +29,11 @@ import { syncAutoPublishedValuations } from './autoValuationSync';
 import {
   calculatePostMatchValuationProposals,
   computeNormalizedMatchRatings,
+  resolveTournamentValuationAnchors,
 } from './valuationEngine';
 
 const CR = 10_000_000; // ₹1 Crore = 10,000,000 INR
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 const SEASON1_SCREENSHOT_ALLOCATIONS = [
   { id: 'player_ankur', team: 'intrepid', base: 25 * CR, price: 44 * CR, method: 'NORMAL_SOLD' },
@@ -71,7 +77,10 @@ export function createLeagueDatabase(dbPath?: string): DatabaseSync {
   db.exec('PRAGMA foreign_keys = ON;');
   if (targetPath !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA synchronous = NORMAL;');
   }
+  db.exec('PRAGMA temp_store = MEMORY;');
+  db.exec('PRAGMA cache_size = -16000;');
 
   initializeSchema(db);
   applyVersionedMigrations(db, existedBefore ? targetPath : undefined);
@@ -79,7 +88,7 @@ export function createLeagueDatabase(dbPath?: string): DatabaseSync {
   return db;
 }
 
-function initializeSchema(db: DatabaseSync): void {
+export function initializeSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -332,13 +341,18 @@ function initializeSchema(db: DatabaseSync): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_tt_tournament ON tournament_teams(tournament_id);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS idx_lots_auction ON auction_lots(auction_id);
     CREATE INDEX IF NOT EXISTS idx_lots_player ON auction_lots(player_id);
+    CREATE INDEX IF NOT EXISTS idx_lots_tour_status ON auction_lots(tournament_id, status);
     CREATE INDEX IF NOT EXISTS idx_rosters_tournament ON tournament_rosters(tournament_id);
+    CREATE INDEX IF NOT EXISTS idx_rosters_tour_team ON tournament_rosters(tournament_id, team_id);
     CREATE INDEX IF NOT EXISTS idx_matches_tournament ON matches(tournament_id);
     CREATE INDEX IF NOT EXISTS idx_perf_match ON match_player_performances(match_id);
     CREATE INDEX IF NOT EXISTS idx_perf_player_tour ON match_player_performances(player_id, tournament_id);
+    CREATE INDEX IF NOT EXISTS idx_mvps_match ON mvp_awards(match_id);
     CREATE INDEX IF NOT EXISTS idx_val_player_tour ON player_valuation_history(player_id, tournament_id);
+    CREATE INDEX IF NOT EXISTS idx_val_status_created ON player_valuation_history(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
 
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -403,7 +417,9 @@ function initializeSchema(db: DatabaseSync): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_bids_auction ON auction_bids(auction_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_bids_tour_created ON auction_bids(tournament_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_events_auction ON auction_events(auction_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_events_tour_created ON auction_events(tournament_id, created_at DESC);
   `);
 }
 
@@ -732,6 +748,32 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
         }
       },
     },
+    {
+      version: 8,
+      name: 'repair_season1_purchase_anchored_valuations',
+      up: () => {
+        const s1Completed = db
+          .prepare(`SELECT COUNT(*) AS cnt FROM matches WHERE tournament_id = 'tour_spl_s1' AND status = 'COMPLETED' AND published = 1`)
+          .get() as { cnt: number };
+        if (s1Completed.cnt === 0) return;
+
+        // Reconcile historical Season 1 valuations cleanly against verified winning auction purchase prices
+        // (₹44, 22, 20, 17, 15, 10, 10, 7 Cr = ₹145 Cr total; captains retain ₹15 Cr opening rule)
+        db.prepare(
+          `UPDATE player_valuation_history
+           SET status = 'SUPERSEDED'
+           WHERE tournament_id = 'tour_spl_s1' AND status = 'APPROVED' AND source_type != 'MANUAL_OVERRIDE'`
+        ).run();
+
+        syncAutoPublishedValuations(db, {
+          tournamentId: 'tour_spl_s1',
+          matchId: 'match_s1_2',
+          sourceType: 'AUTO_RECALC',
+          actorUserId: 'system',
+          actorName: 'Purchase-Price Anchor Reconciliation (v8)',
+        });
+      },
+    },
   ];
 
   const applied = new Set(getAppliedMigrations(db).map((m) => m.version));
@@ -786,7 +828,8 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
   }
 
   const now = '2026-12-14T12:00:00.000Z';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'SAPL@2026';
+  const adminPassword =
+    process.env.ADMIN_PASSWORD || process.env.SAPL_ADMIN_PASSWORD || 'SAPL@2026';
 
   withTransaction(db, () => {
     // 1. Seed Users (RBAC)
@@ -982,13 +1025,21 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       insertMatch.run(`match_s1_${n}`, tourId, n, day, `Day ${day}`, 'UPCOMING', 1, 'ace', 'intrepid', null, '', '[]');
     }
 
-    // 9. Automatically compute & publish Season 1 initial market valuations from verified Match 1-2 telemetry
+    // 9. Automatically compute & publish Season 1 initial market valuations anchored to winning auction purchase prices
     const snap = getLeagueSnapshot(db, true);
     const completedS1 = snap.matches.filter((m) => m.tournamentId === tourId && m.status === 'COMPLETED');
-    const proposals = calculatePostMatchValuationProposals(snap.players, completedS1, snap.rules, undefined, {
+    const s1Anchors = resolveTournamentValuationAnchors({
+      players: snap.players,
+      tournamentId: tourId,
+      rosters: snap.rosters,
+      auctionLots: snap.auctionLots,
+    });
+    const proposals = calculatePostMatchValuationProposals(snap.players, completedS1, snap.rules, s1Anchors, {
       currentTournament: snap.tournaments.find((t) => t.id === tourId) ?? null,
       allTournaments: snap.tournaments,
       allCompletedMatches: snap.matches,
+      rosters: snap.rosters,
+      auctionLots: snap.auctionLots,
     });
     const insertVal = db.prepare(
       `INSERT INTO player_valuation_history (id, player_id, tournament_id, match_id, old_base_price_inr, suggested_base_price_inr, final_base_price_inr, change_pct, performance_index, trend_direction, source_type, breakdown_json, status, reason, reviewed_by, created_at, reviewed_at)
@@ -1170,6 +1221,20 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     player_id: string;
   }[];
 
+  const perfsByMatch = new Map<string, MatchPerformanceRecord[]>();
+  for (const pf of allPerfs) {
+    const arr = perfsByMatch.get(pf.matchId);
+    if (arr) arr.push(pf);
+    else perfsByMatch.set(pf.matchId, [pf]);
+  }
+
+  const mvpsByMatch = new Map<string, string[]>();
+  for (const mv of allMvps) {
+    const arr = mvpsByMatch.get(mv.match_id);
+    if (arr) arr.push(mv.player_id);
+    else mvpsByMatch.set(mv.match_id, [mv.player_id]);
+  }
+
   const matches: LeagueMatchRecord[] = (
     db.prepare(`SELECT * FROM matches ORDER BY tournament_id, match_number ASC`).all() as any[]
   ).map((r) => ({
@@ -1186,8 +1251,8 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     winnerTeamId: r.winner_team_id,
     notes: r.notes,
     screenshots: JSON.parse(r.screenshots_json || '[]'),
-    mvpPlayerIds: allMvps.filter((m) => m.match_id === r.id).map((m) => m.player_id),
-    performances: allPerfs.filter((p) => p.matchId === r.id),
+    mvpPlayerIds: mvpsByMatch.get(r.id) ?? [],
+    performances: perfsByMatch.get(r.id) ?? [],
   }));
 
   const valuations: PlayerValuationRecord[] = (
@@ -1298,7 +1363,7 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     createdAt: r.created_at,
   }));
 
-  return {
+  const snapshot: LeagueSnapshot = {
     backendConnected,
     serverTime: new Date().toISOString(),
     activeTournamentId: activeTournament?.id ?? 'tour_spl_s1',
@@ -1317,4 +1382,13 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     valuations,
     auditLogs,
   };
+
+  const computedByTournament: Record<string, CanonicalTournamentComputed> = {};
+  for (const t of tournaments) {
+    computedByTournament[t.id] = buildCanonicalTournamentComputed(snapshot, t.id);
+  }
+  snapshot.computedByTournament = computedByTournament;
+  snapshot.allTimeLeaderboard = computeTournamentLeaderboard(snapshot, 'ALL', 'eliminations', 'ALL');
+
+  return snapshot;
 }

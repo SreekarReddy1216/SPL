@@ -241,14 +241,14 @@ export function RandomSelection({
             className="w-full bg-gold-container border-2 border-gold text-on-gold-container rounded-sm px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm"
           >
             <span className="font-label text-label-sm uppercase">
-              Auction Paused by Admin — Resume in Admin Panel or Live Arena to spin
+              Auction Paused — Resume inside Live Arena to continue spinning
             </span>
             <button
               type="button"
-              onClick={() => onNavigate('setup')}
+              onClick={() => onNavigate('arena')}
               className="px-gutter-sm py-1 bg-surface text-on-surface rounded-sm font-label text-[11px] uppercase shrink-0"
             >
-              Admin Panel
+              Live Arena
             </button>
           </div>
         )}

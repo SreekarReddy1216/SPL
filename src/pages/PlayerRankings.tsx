@@ -126,11 +126,11 @@ export function PlayerRankings({
             type="button"
             whileHover={{ y: -1, scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            onClick={() => onNavigate('setup')}
+            onClick={() => onNavigate('arena')}
             className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm bg-surface-card border border-outline-strong text-on-surface rounded-sm font-label text-label-sm uppercase tracking-wider hover:border-primary whitespace-nowrap shrink-0 transition-colors duration-state-change"
           >
-            <span className="material-symbols-outlined text-body-lg">tune</span>
-            <span>Admin Setup</span>
+            <span className="material-symbols-outlined text-body-lg">gavel</span>
+            <span>Live Arena</span>
           </motion.button>
           <motion.button
             type="button"

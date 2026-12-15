@@ -1,12 +1,14 @@
 import type {
   AuctionLotRecord,
+  CanonicalFinancialSummary,
+  CanonicalTournamentComputed,
   CaptainHistoryRecord,
-  LeagueMatchRecord,
   LeaguePlayer,
   LeagueSnapshot,
   PlayerValuationRecord,
   PlayerValueAnalyticsItem,
   TeamValueAnalyticsItem,
+  TournamentLeaderboardRow,
   TournamentRosterRecord,
 } from '../types/league';
 
@@ -55,9 +57,34 @@ export function computePlayerValueAnalytics(
   const lots = snapshot.auctionLots.filter((l) => l.tournamentId === tournamentId && l.status === 'SOLD');
   const teamById = new Map(snapshot.teams.map((t) => [t.id, t]));
 
+  const sortedTournaments = [...snapshot.tournaments].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt)
+  );
+  const currentTourIdx = sortedTournaments.findIndex((t) => t.id === tournamentId);
+  const priorTourIds =
+    currentTourIdx > 0
+      ? sortedTournaments.slice(0, currentTourIdx).map((t) => t.id)
+      : [];
+
   return snapshot.players.map((player) => {
     const roster = rosters.find((r) => r.playerId === player.id) ?? null;
     const lot = lots.find((l) => l.playerId === player.id) ?? null;
+
+    let previousTournamentBasePriceInr: number | null = null;
+    for (let i = priorTourIds.length - 1; i >= 0; i--) {
+      const prevTourId = priorTourIds[i];
+      const prevRoster = snapshot.rosters.find(
+        (r) => r.tournamentId === prevTourId && r.playerId === player.id
+      );
+      const prevLot = snapshot.auctionLots.find(
+        (l) => l.tournamentId === prevTourId && l.playerId === player.id
+      );
+      const prevBase = prevRoster?.auctionBasePriceInr ?? prevLot?.basePriceInr ?? null;
+      if (prevBase !== null && prevBase > 0) {
+        previousTournamentBasePriceInr = prevBase;
+        break;
+      }
+    }
 
     const perfs = completedMatches
       .map((m) => ({
@@ -108,13 +135,19 @@ export function computePlayerValueAnalytics(
     const holdValuationCount = playerTourVals.filter((v) => v.status === 'HOLD').length;
     const latestApproved = playerTourVals.find((v) => v.status === 'APPROVED');
     const latestAny = playerTourVals[0];
+    const anchorForTrend =
+      latestApproved?.oldBasePriceInr ??
+      actualPurchasePriceInr ??
+      auctionBasePriceInr;
     const trendDirection =
-      marketDeltaFromInitialInr > 0
+      latestApproved?.trendDirection ??
+      (anchorForTrend > 0 && player.currentBasePriceInr > anchorForTrend
         ? 'RISING'
-        : marketDeltaFromInitialInr < 0
+        : anchorForTrend > 0 && player.currentBasePriceInr < anchorForTrend
           ? 'FALLING'
-          : latestAny?.trendDirection ?? latestApproved?.trendDirection ?? 'STABLE';
+          : 'STABLE');
     const performanceScore =
+      latestApproved?.breakdown?.performanceScore ??
       latestAny?.breakdown?.performanceScore ??
       (latestAny ? Math.round(latestAny.performanceIndex * 100) : null);
 
@@ -124,6 +157,7 @@ export function computePlayerValueAnalytics(
       teamId: roster?.teamId ?? null,
       teamName: roster ? teamById.get(roster.teamId)?.name ?? null : null,
       role: roster?.role ?? null,
+      previousTournamentBasePriceInr,
       auctionBasePriceInr,
       actualPurchasePriceInr,
       currentBasePriceInr: player.currentBasePriceInr,
@@ -179,7 +213,10 @@ export function computeTeamValueAnalytics(
 
     const wins = completedMatches.filter((m) => m.winnerTeamId === tt.teamId).length;
     const losses = completedMatches.filter(
-      (m) => m.winnerTeamId !== null && m.winnerTeamId !== tt.teamId
+      (m) =>
+        (m.teamAId === tt.teamId || m.teamBId === tt.teamId) &&
+        m.winnerTeamId !== null &&
+        m.winnerTeamId !== tt.teamId
     ).length;
 
     const teamPerfs = completedMatches.flatMap((m) =>
@@ -195,9 +232,17 @@ export function computeTeamValueAnalytics(
       .map((p) => p.matchRating)
       .filter((v): v is number => v !== null);
 
-    const mvpCount = playerAnalytics
-      .filter((pa) => pa.teamId === tt.teamId)
-      .reduce((acc, pa) => acc + pa.mvpCount, 0);
+    // Count Match MVPs credited to players performing for this team (fallback to roster affiliation)
+    let mvpCount = 0;
+    for (const m of completedMatches) {
+      for (const mvpPid of m.mvpPlayerIds) {
+        const perfTeam = m.performances.find((p) => p.playerId === mvpPid)?.teamId;
+        const rosterTeam = playerAnalytics.find((pa) => pa.player.id === mvpPid)?.teamId;
+        if ((perfTeam ?? rosterTeam) === tt.teamId) {
+          mvpCount++;
+        }
+      }
+    }
 
     return {
       team,
@@ -397,6 +442,173 @@ export function computeTournamentLeaderboard(
     }
     return { ...r, rank: currentRank };
   });
+}
+
+export function computeCanonicalFinancialSummary(
+  snapshot: LeagueSnapshot,
+  tournamentId: string
+): CanonicalFinancialSummary {
+  const tts = snapshot.tournamentTeams.filter((tt) => tt.tournamentId === tournamentId);
+  const lots = snapshot.auctionLots.filter((l) => l.tournamentId === tournamentId);
+  const rosters = snapshot.rosters.filter(
+    (r) => r.tournamentId === tournamentId && r.role === 'DRAFTED'
+  );
+  const soldLots = lots.filter((l) => l.status === 'SOLD');
+  const startingPoolInr = tts.reduce((s, t) => s + t.budgetInr, 0);
+  // Sum confirmed team spend (kept atomic with auction_lots/tournament_teams)
+  const totalSpentInr = tts.reduce((s, t) => s + t.spentInr, 0);
+  const remainingPoolInr = Math.max(0, startingPoolInr - totalSpentInr);
+
+  const playerById = new Map(snapshot.players.map((p) => [p.id, p]));
+  const teamById = new Map(snapshot.teams.map((t) => [t.id, t]));
+
+  const purchasedEntries =
+    soldLots.length > 0
+      ? soldLots.map((l) => ({
+          playerId: l.playerId,
+          teamId: l.winningTeamId,
+          priceInr: l.purchasePriceInr ?? l.basePriceInr,
+          method: l.method || 'NORMAL_SOLD',
+          basePriceInr: l.basePriceInr,
+        }))
+      : rosters.map((r) => ({
+          playerId: r.playerId,
+          teamId: r.teamId,
+          priceInr: r.purchasePriceInr,
+          method: 'NORMAL_SOLD',
+          basePriceInr: r.auctionBasePriceInr,
+        }));
+
+  const soldCount = purchasedEntries.length;
+  const averagePurchasePriceInr =
+    soldCount > 0
+      ? Math.round(purchasedEntries.reduce((s, e) => s + e.priceInr, 0) / soldCount)
+      : 0;
+
+  let highestPurchase: CanonicalFinancialSummary['highestPurchase'] = null;
+  for (const entry of purchasedEntries) {
+    if (!highestPurchase || entry.priceInr > highestPurchase.priceInr) {
+      const p = playerById.get(entry.playerId);
+      const tm = entry.teamId ? teamById.get(entry.teamId) : null;
+      highestPurchase = {
+        playerId: entry.playerId,
+        playerName: p?.name ?? entry.playerId,
+        avatar: p?.avatar ?? '',
+        teamId: entry.teamId,
+        teamName: tm?.name ?? null,
+        priceInr: entry.priceInr,
+      };
+    }
+  }
+
+  let normalSold = 0;
+  let autoSold1x = 0;
+  let forceBuy2x = 0;
+  for (const entry of purchasedEntries) {
+    if (entry.method === 'AUTO_SOLD_BASE_PRICE' || entry.method === 'AUTO_SOLD_1X') {
+      autoSold1x++;
+    } else if (entry.method === 'FORCE_BUY_COIN_FLIP' || entry.method === 'AUTO_ASSIGNED_2X') {
+      forceBuy2x++;
+    } else {
+      normalSold++;
+    }
+  }
+
+  const tierLabels: ('ELITE' | 'PRO' | 'UNDERGODS')[] = ['ELITE', 'PRO', 'UNDERGODS'];
+  const tierBreakdown = tierLabels.map((tierLabel) => {
+    const lotsInTier = lots.filter((l) => {
+      const p = playerById.get(l.playerId);
+      const resolvedTier =
+        p?.tierLabel === 'ELITE' || p?.tierLabel === 'PRO' || p?.tierLabel === 'UNDERGODS'
+          ? p.tierLabel
+          : l.basePriceInr >= 200_000_000
+            ? 'ELITE'
+            : l.basePriceInr >= 100_000_000
+              ? 'PRO'
+              : 'UNDERGODS';
+      return resolvedTier === tierLabel;
+    });
+    const soldInTier = lotsInTier.filter((l) => l.status === 'SOLD');
+    const totalSpendInr = soldInTier.reduce(
+      (s, l) => s + (l.purchasePriceInr ?? l.basePriceInr),
+      0
+    );
+    return {
+      tierLabel,
+      totalCount: lotsInTier.length,
+      soldCount: soldInTier.length,
+      totalSpendInr,
+      avgPriceInr: soldInTier.length > 0 ? Math.round(totalSpendInr / soldInTier.length) : 0,
+    };
+  });
+
+  return {
+    startingPoolInr,
+    totalSpentInr,
+    remainingPoolInr,
+    soldCount,
+    totalLots: lots.length,
+    averagePurchasePriceInr,
+    highestPurchase,
+    methodCounts: { normalSold, autoSold1x, forceBuy2x },
+    tierBreakdown,
+  };
+}
+
+export function buildCanonicalTournamentComputed(
+  snapshot: LeagueSnapshot,
+  tournamentId: string
+): CanonicalTournamentComputed {
+  const players = computePlayerValueAnalytics(snapshot, tournamentId);
+  const teams = computeTeamValueAnalytics(snapshot, tournamentId);
+  const leaderboard = computeTournamentLeaderboard(snapshot, tournamentId, 'eliminations', 'ALL');
+  const financialSummary = computeCanonicalFinancialSummary(snapshot, tournamentId);
+
+  const tourMatches = snapshot.matches.filter((m) => m.tournamentId === tournamentId);
+  const completedMatches = tourMatches.filter((m) => m.status === 'COMPLETED' && m.published);
+  const postponedMatches = tourMatches.filter((m) => m.status === 'POSTPONED').length;
+  const upcomingMatches = tourMatches.filter(
+    (m) => m.status === 'UPCOMING' || m.status === 'LIVE'
+  ).length;
+  const tour = snapshot.tournaments.find((t) => t.id === tournamentId);
+  const totalExpected = tour?.totalMatches ?? tourMatches.length;
+
+  const teamA = teams[0] ?? null;
+  const teamB = teams[1] ?? null;
+  const totalEliminations = completedMatches.reduce(
+    (sum, m) => sum + m.performances.reduce((s, p) => s + (p.eliminations ?? 0), 0),
+    0
+  );
+  const dmgVals = completedMatches
+    .flatMap((m) => m.performances.map((p) => p.damageDealt))
+    .filter((v): v is number => v !== null);
+
+  return {
+    tournamentId,
+    seriesScore: {
+      teamAId: teamA?.team.id ?? null,
+      teamBId: teamB?.team.id ?? null,
+      teamAWins: teamA?.wins ?? 0,
+      teamBWins: teamB?.wins ?? 0,
+      completedMatches: completedMatches.length,
+      postponedMatches,
+      upcomingMatches,
+      remainingMatches: Math.max(0, totalExpected - completedMatches.length),
+      totalEliminations,
+      totalDamageDealt: dmgVals.length > 0 ? dmgVals.reduce((a, b) => a + b, 0) : null,
+    },
+    financialSummary,
+    teams,
+    players,
+    leaderboard,
+  };
+}
+
+export function getCanonicalTournamentComputed(
+  snapshot: LeagueSnapshot,
+  tournamentId: string
+): CanonicalTournamentComputed {
+  return snapshot.computedByTournament?.[tournamentId] ?? buildCanonicalTournamentComputed(snapshot, tournamentId);
 }
 
 export function exportMarketAndRoiCSV(snapshot: LeagueSnapshot, tournamentId: string): string {

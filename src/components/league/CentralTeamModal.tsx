@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Crown, Shield, X } from 'lucide-react';
-import { computeTeamValueAnalytics, formatCroresShort } from '../../engine/leagueAnalytics';
+import { formatCroresShort, getCanonicalTournamentComputed } from '../../engine/leagueAnalytics';
 import type { LeagueSnapshot } from '../../types/league';
 import { ResilientImage } from '../ResilientImage';
 import { StatusNotice, StatusPill } from '../ui/BroadcastPrimitives';
@@ -31,7 +31,7 @@ export function CentralTeamModal({
 
   if (!teamId) return null;
 
-  const teamStats = computeTeamValueAnalytics(snapshot, tournamentId).find(
+  const teamStats = getCanonicalTournamentComputed(snapshot, tournamentId).teams.find(
     (t) => t.team.id === teamId
   );
   const team = snapshot.teams.find((t) => t.id === teamId);

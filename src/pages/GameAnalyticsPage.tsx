@@ -1,6 +1,4 @@
 import { useMemo, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
-import { AdminWorkspace } from '../components/gameAnalytics/AdminWorkspace';
 import { AdvancedAnalyticsWorkspace } from '../components/gameAnalytics/AdvancedAnalyticsWorkspace';
 import { LeaderboardsSection } from '../components/gameAnalytics/LeaderboardsSection';
 import { MatchCentreSection } from '../components/gameAnalytics/MatchCentreSection';
@@ -53,13 +51,13 @@ function triggerCsvDownload(filename: string, csvText: string) {
 
 export function GameAnalyticsPage({
   state,
-  onUpdateState,
-  onResetAll,
   onNotify,
-}: GameAnalyticsPageProps) {
+}: {
+  state: GameAnalyticsState;
+  onNotify?: (type: 'success' | 'error' | 'info', message: string) => void;
+}) {
   const [activeNavId, setActiveNavId] = useState<string>('ga-overview');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
-  const [adminMode, setAdminMode] = useState<boolean>(false);
 
   const overview = useMemo(() => computeSeriesOverview(state), [state]);
   const summaries = useMemo(() => computeMatchSummaries(state), [state]);
@@ -73,7 +71,6 @@ export function GameAnalyticsPage({
 
   const scrollToSection = (id: string) => {
     setActiveNavId(id);
-    if (adminMode) setAdminMode(false);
     window.setTimeout(() => {
       const el = document.getElementById(id);
       if (el) {
@@ -99,7 +96,7 @@ export function GameAnalyticsPage({
     } else {
       triggerCsvDownload('team-ace-vs-intrepid-teams.csv', exportTeamAnalyticsCSV(state));
     }
-    onNotify('success', `Exported ${type} CSV report.`);
+    onNotify?.('success', `Exported ${type} CSV report.`);
   };
 
   return (
@@ -112,7 +109,7 @@ export function GameAnalyticsPage({
             className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0"
           >
             {PUBLIC_NAV_ITEMS.map((item) => {
-              const isActive = !adminMode && activeNavId === item.id;
+              const isActive = activeNavId === item.id;
               return (
                 <button
                   key={item.id}
@@ -129,33 +126,10 @@ export function GameAnalyticsPage({
               );
             })}
           </nav>
-
-          {/* Separate Organizer Admin Entry (Distinct from public navigation) */}
-          <button
-            type="button"
-            onClick={() => setAdminMode((prev) => !prev)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
-              adminMode
-                ? 'border-primary bg-primary text-on-primary'
-                : 'border-outline-strong bg-surface-card text-on-surface-muted hover:border-primary hover:text-on-surface'
-            }`}
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{adminMode ? 'Close Admin' : 'Organizer Admin'}</span>
-          </button>
         </div>
       </div>
 
-      {adminMode ? (
-        <AdminWorkspace
-          state={state}
-          onUpdateState={onUpdateState}
-          onResetAll={onResetAll}
-          onNotify={onNotify}
-          onCloseAdmin={() => setAdminMode(false)}
-        />
-      ) : (
-        <div className="space-y-12">
+      <div className="space-y-12">
           {/* 1. Cinematic Broadcast Header & Tournament Overview */}
           <SeriesOverviewSection
             state={state}
@@ -206,7 +180,6 @@ export function GameAnalyticsPage({
             onDownloadCsv={handleDownloadCsv}
           />
         </div>
-      )}
     </div>
   );
 }

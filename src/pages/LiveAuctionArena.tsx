@@ -745,15 +745,15 @@ export function LiveAuctionArena({
           <div className="flex items-center gap-gutter-xs">
             <span className="material-symbols-outlined text-title-md text-error">warning</span>
             <span className="font-label text-label-lg uppercase">
-              ADMIN WARNING: {state.adminWarning}
+              AUCTION WARNING: {state.adminWarning}
             </span>
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('setup')}
+            onClick={() => onNavigate('rankings')}
             className="px-gutter-md py-1 bg-surface text-on-surface rounded-sm font-label text-label-sm uppercase"
           >
-            Open Admin Panel
+            Inspect Player Pool
           </button>
         </div>
       )}

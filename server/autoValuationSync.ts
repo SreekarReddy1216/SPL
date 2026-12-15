@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { getLeagueSnapshot } from './db';
-import { calculatePostMatchValuationProposals } from './valuationEngine';
+import {
+  calculatePostMatchValuationProposals,
+  resolveTournamentValuationAnchors,
+} from './valuationEngine';
 
 function makeValId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
@@ -55,8 +58,15 @@ export function syncAutoPublishedValuations(
         ])
       : null;
 
-  // Build anchor prices so repeated match saves / rule tweaks / Overall MVP toggles never double-compound
-  const anchorPriceByPlayer: Record<string, number> = {};
+  // Always anchor valuation calculations from this tournament's immutable winning auction purchase price
+  // (or explicit opening/initial base price for captains & non-auctioned players). Never compound prior adjustments.
+  const anchorPriceByPlayer = resolveTournamentValuationAnchors({
+    players: snap.players,
+    tournamentId: params.tournamentId,
+    rosters: snap.rosters,
+    auctionLots: snap.auctionLots,
+  });
+
   const activeEntryForMatchByPlayer = new Map<
     string,
     {
@@ -81,13 +91,9 @@ export function syncAutoPublishedValuations(
     for (const row of existingMatchRows) {
       if (!activeEntryForMatchByPlayer.has(row.player_id)) {
         activeEntryForMatchByPlayer.set(row.player_id, row);
-        if (row.source_type === 'AUTO_MATCH') {
-          anchorPriceByPlayer[row.player_id] = row.old_base_price_inr;
-        }
       }
     }
   } else {
-    // For AUTO_RECALC (e.g., Overall Tournament MVP declared or rule recalculation), anchor from latest non-superseded baseline
     const latestActiveRows = db
       .prepare(
         `SELECT id, player_id, old_base_price_inr, final_base_price_inr, performance_index, source_type
@@ -100,10 +106,6 @@ export function syncAutoPublishedValuations(
     for (const row of latestActiveRows) {
       if (!activeEntryForMatchByPlayer.has(row.player_id)) {
         activeEntryForMatchByPlayer.set(row.player_id, row);
-        // Reuse pre-adjustment old_base_price_inr when overriding an earlier AUTO_RECALC or AUTO_MATCH baseline (unless preceded by MANUAL_OVERRIDE)
-        if (row.source_type === 'AUTO_RECALC' || row.source_type === 'AUTO_MATCH') {
-          anchorPriceByPlayer[row.player_id] = row.old_base_price_inr;
-        }
       }
     }
   }
@@ -117,6 +119,8 @@ export function syncAutoPublishedValuations(
       currentTournament,
       allTournaments: snap.tournaments,
       allCompletedMatches: snap.matches,
+      rosters: snap.rosters,
+      auctionLots: snap.auctionLots,
     }
   );
 
@@ -148,9 +152,10 @@ export function syncAutoPublishedValuations(
 
     const activePrev = activeEntryForMatchByPlayer.get(prop.playerId);
     if (activePrev) {
+      const sameAnchor = activePrev.old_base_price_inr === prop.oldBasePriceInr;
       const samePrice = activePrev.final_base_price_inr === prop.suggestedBasePriceInr;
       const sameIdx = Math.abs(activePrev.performance_index - prop.performanceIndex) < 0.001;
-      if (samePrice && sameIdx) {
+      if (sameAnchor && samePrice && sameIdx) {
         unchangedCount++;
         continue;
       }

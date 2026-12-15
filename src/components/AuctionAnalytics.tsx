@@ -203,7 +203,14 @@ export function AuctionAnalytics({ state, compact = false, onNotify }: AuctionAn
 
           <div className="flex flex-col gap-gutter-md">
             {([teamBreakdown.alpha, teamBreakdown.bravo] as const).map((t) => {
-              const isAlpha = t.teamId === 'alpha';
+              const upperName = t.teamName.toUpperCase();
+              const accentHex = upperName.includes('ACE')
+                ? '#A855F7'
+                : upperName.includes('INTREPID')
+                  ? '#EF4444'
+                  : t.teamId === 'alpha'
+                    ? '#2E7CF6'
+                    : '#F05A28';
               const normalPct = t.startingPurse > 0 ? (t.normalSoldSpend / t.startingPurse) * 100 : 0;
               const forcedPct = t.startingPurse > 0 ? (t.forced2xSpend / t.startingPurse) * 100 : 0;
 
@@ -211,9 +218,8 @@ export function AuctionAnalytics({ state, compact = false, onNotify }: AuctionAn
                 <div key={t.teamId} className="flex flex-col gap-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span
-                      className={`font-headline text-headline-sm uppercase ${
-                        isAlpha ? 'text-team-alpha' : 'text-team-bravo'
-                      }`}
+                      className="font-headline text-headline-sm uppercase"
+                      style={{ color: accentHex }}
                     >
                       {t.teamName} ({t.draftedCount}/{t.maxDrafted} Drafted)
                     </span>
@@ -229,7 +235,8 @@ export function AuctionAnalytics({ state, compact = false, onNotify }: AuctionAn
                       animate={{ width: `${normalPct}%` }}
                       transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                       title={`Normal Sold Spend: ${formatINR(t.normalSoldSpend)}`}
-                      className={`h-full ${isAlpha ? 'bg-team-alpha' : 'bg-team-bravo'}`}
+                      className="h-full"
+                      style={{ backgroundColor: accentHex }}
                     />
                     <motion.div
                       initial={false}
@@ -384,7 +391,17 @@ export function AuctionAnalytics({ state, compact = false, onNotify }: AuctionAn
                           {p.name} ({getTierName(p.tier)})
                         </span>
                         <span className="block font-body text-body-md text-on-surface-muted truncate">
-                          <span className={p.soldTo === 'alpha' ? 'text-team-alpha' : 'text-team-bravo'}>
+                          <span
+                            style={{
+                              color: team?.name.toUpperCase().includes('ACE')
+                                ? '#A855F7'
+                                : team?.name.toUpperCase().includes('INTREPID')
+                                  ? '#EF4444'
+                                  : p.soldTo === 'alpha'
+                                    ? '#2E7CF6'
+                                    : '#F05A28',
+                            }}
+                          >
                             {team?.name}
                           </span>{' '}
                           • {getPurchaseMethodLabel(p.soldMethod)}

@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BroadcastHeader } from './components/BroadcastHeader';
-import { ResetDialog } from './components/ResetDialog';
 import { ToastBanner, type ToastItem } from './components/ToastBanner';
 import { cloneDefaultState } from './data/defaultState';
 import {
@@ -21,39 +19,15 @@ import {
   setGlobalBidIncrement,
   skipActivePlayer,
   startSpin,
-  validateConfiguration,
 } from './engine/auctionEngine';
-import { AdminSetup } from './pages/AdminSetup';
-import { AnalyticsPage } from './pages/AnalyticsPage';
-import { FinalResults } from './pages/FinalResults';
-import { GameAnalyticsPage } from './pages/GameAnalyticsPage';
-import { LiveAuctionArena } from './pages/LiveAuctionArena';
-import { AuctionsAndRostersView } from './components/league/AuctionsAndRostersView';
-import { CentralPlayerModal } from './components/league/CentralPlayerModal';
-import { CentralTeamModal } from './components/league/CentralTeamModal';
-import { LeagueAdminConsole } from './components/league/LeagueAdminConsole';
-import { LeagueTournamentViews } from './components/league/LeagueTournamentViews';
-import { MarketAndValuationView } from './components/league/MarketAndValuationView';
-import { TournamentsAndHistoryView } from './components/league/TournamentsAndHistoryView';
 import { LoadingSkeletonGrid, StatusNotice } from './components/ui/BroadcastPrimitives';
 import {
-  buildStaticFallbackSnapshot,
-  dispatchLiveAuctionActionApi,
-  fetchCurrentUser,
   fetchLeagueSnapshot,
   fetchLiveAuctionApi,
   leagueSnapshotToGameAnalyticsState,
   subscribeLeagueRealtime,
-  updateMatchApi,
-  uploadMediaApi,
-  type LiveAuctionActionClientPayload,
 } from './services/leagueApi';
-import type { AuthUser, LeagueSnapshot } from './types/league';
-import { createInitialGameAnalyticsState } from './data/gameAnalyticsSeed';
-import type { GameAnalyticsState } from './types/gameAnalytics';
-import { PlayerRankings } from './pages/PlayerRankings';
-import { RandomSelection } from './pages/RandomSelection';
-import { TeamRosters } from './pages/TeamRosters';
+import type { LeagueSnapshot } from './types/league';
 import { playAuctionCompleteCue } from './utils/sound';
 import type {
   ActionResult,
@@ -63,6 +37,61 @@ import type {
   SoundSettings,
   TeamId,
 } from './types/auction';
+
+const LeagueTournamentViews = lazy(() =>
+  import('./components/league/LeagueTournamentViews').then((m) => ({
+    default: m.LeagueTournamentViews,
+  }))
+);
+const TournamentsAndHistoryView = lazy(() =>
+  import('./components/league/TournamentsAndHistoryView').then((m) => ({
+    default: m.TournamentsAndHistoryView,
+  }))
+);
+const AuctionsAndRostersView = lazy(() =>
+  import('./components/league/AuctionsAndRostersView').then((m) => ({
+    default: m.AuctionsAndRostersView,
+  }))
+);
+const MarketAndValuationView = lazy(() =>
+  import('./components/league/MarketAndValuationView').then((m) => ({
+    default: m.MarketAndValuationView,
+  }))
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))
+);
+const GameAnalyticsPage = lazy(() =>
+  import('./pages/GameAnalyticsPage').then((m) => ({ default: m.GameAnalyticsPage }))
+);
+const LiveAuctionArena = lazy(() =>
+  import('./pages/LiveAuctionArena').then((m) => ({ default: m.LiveAuctionArena }))
+);
+const PlayerRankings = lazy(() =>
+  import('./pages/PlayerRankings').then((m) => ({ default: m.PlayerRankings }))
+);
+const RandomSelection = lazy(() =>
+  import('./pages/RandomSelection').then((m) => ({ default: m.RandomSelection }))
+);
+const TeamRosters = lazy(() =>
+  import('./pages/TeamRosters').then((m) => ({ default: m.TeamRosters }))
+);
+const FinalResults = lazy(() =>
+  import('./pages/FinalResults').then((m) => ({ default: m.FinalResults }))
+);
+const CentralPlayerModal = lazy(() =>
+  import('./components/league/CentralPlayerModal').then((m) => ({
+    default: m.CentralPlayerModal,
+  }))
+);
+const CentralTeamModal = lazy(() =>
+  import('./components/league/CentralTeamModal').then((m) => ({
+    default: m.CentralTeamModal,
+  }))
+);
+const ResetDialog = lazy(() =>
+  import('./components/ResetDialog').then((m) => ({ default: m.ResetDialog }))
+);
 
 const SOUND_PREFS_STORAGE_KEY = 'sapl_sound_prefs_v1';
 
@@ -97,8 +126,6 @@ const VALID_ROUTES: ScreenRoute[] = [
   'players',
   'market',
   'analytics',
-  'admin',
-  'setup',
   'rankings',
   'selection',
   'arena',
@@ -136,49 +163,29 @@ export default function App() {
   const [route, setRoute] = useState<ScreenRoute>(() => readRouteFromHash());
   const [resetOpen, setResetOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [offlineGameAnalytics, setOfflineGameAnalytics] = useState<GameAnalyticsState>(() =>
-    createInitialGameAnalyticsState()
-  );
-  const [leagueSnapshot, setLeagueSnapshot] = useState<LeagueSnapshot>(() =>
-    buildStaticFallbackSnapshot()
-  );
+  const [leagueSnapshot, setLeagueSnapshot] = useState<LeagueSnapshot | null>(null);
   const [selectedTournamentId, setSelectedTournamentId] = useState<string>('tour_spl_s1');
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [centralPlayerId, setCentralPlayerId] = useState<string | null>(null);
   const [centralTeamId, setCentralTeamId] = useState<string | null>(null);
-  const [serverCanUndo, setServerCanUndo] = useState(false);
-  const [serverCanRedo, setServerCanRedo] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [analyticsSubTab, setAnalyticsSubTab] = useState<'combat' | 'finance' | 'series'>('combat');
 
+  const backendConnected = Boolean(leagueSnapshot?.backendConnected);
   const state = history.present;
-  const canUndo = leagueSnapshot.backendConnected
-    ? serverCanUndo || history.past.length > 0
-    : history.past.length > 0;
-  const canRedo = leagueSnapshot.backendConnected
-    ? serverCanRedo || history.future.length > 0
-    : history.future.length > 0;
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
   const prevStatusRef = useRef(state.status);
-  const liveVersionRef = useRef<number>(1);
-  const syncChainRef = useRef<Promise<void>>(Promise.resolve());
   const soundRef = useRef<SoundSettings>(state.soundSettings);
   soundRef.current = state.soundSettings;
   const selectedTournamentRef = useRef(selectedTournamentId);
   selectedTournamentRef.current = selectedTournamentId;
-  const backendConnectedRef = useRef(leagueSnapshot.backendConnected);
-  backendConnectedRef.current = leagueSnapshot.backendConnected;
-  const authUserRef = useRef(authUser);
-  authUserRef.current = authUser;
 
   const applyServerLiveSession = useCallback(
     (
       session: { version: number; canUndo?: boolean; canRedo?: boolean; state: AuctionState },
       resetHistoryStack = false
     ) => {
-      liveVersionRef.current = session.version;
-      if (typeof session.canUndo === 'boolean') setServerCanUndo(session.canUndo);
-      if (typeof session.canRedo === 'boolean') setServerCanRedo(session.canRedo);
       const clientSound = soundRef.current;
       const hydrated: AuctionState = {
         ...session.state,
@@ -192,65 +199,6 @@ export default function App() {
       );
     },
     []
-  );
-
-  const enqueueBackendActions = useCallback(
-    (payloads: LiveAuctionActionClientPayload[], tournamentId?: string) => {
-      const targetTourId = tournamentId ?? selectedTournamentRef.current;
-      if (!backendConnectedRef.current || payloads.length === 0) return;
-
-      syncChainRef.current = syncChainRef.current
-        .then(async () => {
-          for (const rawPayload of payloads) {
-            const payload = {
-              ...rawPayload,
-              expectedVersion: liveVersionRef.current,
-            } as LiveAuctionActionClientPayload;
-            const res = await dispatchLiveAuctionActionApi(targetTourId, payload);
-            liveVersionRef.current = res.session.version;
-            setLeagueSnapshot(res.snapshot);
-            applyServerLiveSession(res.session);
-          }
-        })
-        .catch(async (err: any) => {
-          if (err?.status === 409 && err?.payload?.session) {
-            applyServerLiveSession(err.payload.session, true);
-            const snap = await fetchLeagueSnapshot();
-            setLeagueSnapshot(snap);
-            const id = `toast-conflict-${Date.now()}`;
-            setToasts((prev) => [
-              ...prev.slice(-3),
-              {
-                id,
-                type: 'error',
-                message: 'Concurrent auction update detected — synced latest SQLite state.',
-              },
-            ]);
-            return;
-          }
-          // Resync cleanly with backend truth if an action was rejected
-          try {
-            const [live, snap] = await Promise.all([
-              fetchLiveAuctionApi(targetTourId),
-              fetchLeagueSnapshot(),
-            ]);
-            setLeagueSnapshot(snap);
-            applyServerLiveSession(live.session, true);
-          } catch {
-            // ignore resync error when backend unreachable
-          }
-          const id = `toast-sync-err-${Date.now()}`;
-          setToasts((prev) => [
-            ...prev.slice(-3),
-            {
-              id,
-              type: 'error',
-              message: err?.message || 'Auction action rejected by SQLite backend.',
-            },
-          ]);
-        });
-    },
-    [applyServerLiveSession]
   );
 
   const dismissToast = useCallback((id: string) => {
@@ -307,11 +255,7 @@ export default function App() {
 
   // Initial load & Real-Time SSE subscription for SQLite league backend
   useEffect(() => {
-    let active = true;
     void refreshLeagueState();
-    fetchCurrentUser().then((user) => {
-      if (active) setAuthUser(user);
-    });
 
     const unsubscribe = subscribeLeagueRealtime((msg) => {
       void refreshLeagueState();
@@ -319,14 +263,13 @@ export default function App() {
     });
 
     return () => {
-      active = false;
       unsubscribe();
     };
   }, [notify, refreshLeagueState]);
 
   // Reload SQLite live auction session when switching tournament season
   useEffect(() => {
-    if (!leagueSnapshot.backendConnected) return;
+    if (!backendConnected) return;
     let active = true;
     fetchLiveAuctionApi(selectedTournamentId)
       .then((res) => {
@@ -335,12 +278,12 @@ export default function App() {
         }
       })
       .catch(() => {
-        // ignore if tournament has no live session
+        // ignore if tournament has no live session yet
       });
     return () => {
       active = false;
     };
-  }, [selectedTournamentId, leagueSnapshot.backendConnected, applyServerLiveSession]);
+  }, [selectedTournamentId, backendConnected, applyServerLiveSession]);
 
   // Play auction completion sound cue once when transitioning into COMPLETED
   useEffect(() => {
@@ -372,28 +315,14 @@ export default function App() {
     });
   }, []);
 
-  const ensureAdminIfConnected = useCallback((): string | null => {
-    if (backendConnectedRef.current && authUserRef.current?.role !== 'ADMIN') {
-      return 'Admin sign-in in #admin required to modify SQLite auction state.';
-    }
-    return null;
-  }, []);
-
   const runAction = useCallback(
     (
       actionFn: (current: AuctionState) => ActionResult,
       options?: {
         recordHistory?: boolean;
         showSuccessToast?: string;
-        serverActions?: (res: ActionResult) => LiveAuctionActionClientPayload[];
       }
     ): ActionResult => {
-      const authErr = ensureAdminIfConnected();
-      if (authErr) {
-        notify('error', authErr);
-        return { ok: false, state, error: authErr };
-      }
-
       let capturedResult: ActionResult = { ok: false, state };
       const recordHistory = options?.recordHistory ?? true;
 
@@ -415,17 +344,12 @@ export default function App() {
 
       if (!capturedResult.ok && capturedResult.error) {
         notify('error', capturedResult.error);
-      } else if (capturedResult.ok) {
-        if (options?.serverActions && backendConnectedRef.current) {
-          enqueueBackendActions(options.serverActions(capturedResult));
-        }
-        if (options?.showSuccessToast) {
-          notify('success', options.showSuccessToast);
-        }
+      } else if (capturedResult.ok && options?.showSuccessToast) {
+        notify('success', options.showSuccessToast);
       }
       return capturedResult;
     },
-    [notify, state, ensureAdminIfConnected, enqueueBackendActions]
+    [notify, state]
   );
 
   const replacePresent = useCallback((updater: (prev: AuctionState) => AuctionState) => {
@@ -437,16 +361,6 @@ export default function App() {
   }, []);
 
   const handleUndo = useCallback(() => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      return;
-    }
-    if (backendConnectedRef.current) {
-      enqueueBackendActions([{ type: 'UNDO' }]);
-      notify('info', 'Reverting most recent SQLite auction action...');
-      return;
-    }
     setHistory((h) => {
       if (h.past.length === 0) return h;
       const previous = h.past[h.past.length - 1];
@@ -457,19 +371,9 @@ export default function App() {
       };
     });
     notify('info', 'Reverted most recent action.');
-  }, [notify, ensureAdminIfConnected, enqueueBackendActions]);
+  }, [notify]);
 
   const handleRedo = useCallback(() => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      return;
-    }
-    if (backendConnectedRef.current) {
-      enqueueBackendActions([{ type: 'REDO' }]);
-      notify('info', 'Redoing SQLite auction action...');
-      return;
-    }
     setHistory((h) => {
       if (h.future.length === 0) return h;
       const next = h.future[0];
@@ -480,7 +384,7 @@ export default function App() {
       };
     });
     notify('info', 'Redid action.');
-  }, [notify, ensureAdminIfConnected, enqueueBackendActions]);
+  }, [notify]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -550,102 +454,22 @@ export default function App() {
   };
 
   const handleConfirmReset = () => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      setResetOpen(false);
-      return;
-    }
-    if (backendConnectedRef.current) {
-      enqueueBackendActions([{ type: 'RESET' }]);
-      setResetOpen(false);
-      notify('success', 'Auction session reset in SQLite database.');
-      return;
-    }
     commitState((prev) => ({
       ...cloneDefaultState(),
       soundMuted: prev.soundMuted,
       soundSettings: prev.soundSettings,
-      adminPin: prev.adminPin,
     }));
     setResetOpen(false);
-    notify('success', 'Auction reset to official SheraaAss Premier League defaults.');
-  };
-
-  const handleUpdateTournamentInfo = (title: string, tagline: string) => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      return;
-    }
-    commitState((prev) => ({
-      ...prev,
-      tournamentTitle: title,
-      tournamentTagline: tagline,
-      config: {
-        ...prev.config,
-        leagueName: title,
-        tagline,
-      },
-    }));
-    enqueueBackendActions([{ type: 'UPDATE_BRANDING', title, tagline }]);
-    notify('success', 'Tournament branding updated.');
-  };
-
-  const handleUpdateTeamInfo = (
-    teamId: TeamId,
-    name: string,
-    captain: string,
-    captainAvatar?: string
-  ) => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      return;
-    }
-    commitState((prev) => ({
-      ...prev,
-      teams: {
-        ...prev.teams,
-        [teamId]: {
-          ...prev.teams[teamId],
-          name,
-          captain,
-          ...(captainAvatar !== undefined ? { captainAvatar } : {}),
-        },
-      },
-    }));
-    if (backendConnectedRef.current) {
-      if (captainAvatar && captainAvatar.startsWith('data:image/')) {
-        uploadMediaApi(captainAvatar, `${teamId}_captain`)
-          .then((u) => {
-            enqueueBackendActions([
-              { type: 'UPDATE_TEAM_INFO', teamId, name, captain, captainAvatar: u.url },
-            ]);
-          })
-          .catch((e: any) => notify('error', e?.message || 'Failed to store captain photo in SQLite.'));
-      } else {
-        enqueueBackendActions([
-          { type: 'UPDATE_TEAM_INFO', teamId, name, captain, captainAvatar },
-        ]);
-      }
-    }
-    notify('success', `${name} profile updated.`);
+    notify('success', 'Interactive arena reset to official SheraaAss Premier League baseline.');
   };
 
   const handleUpdatePlayer = (
     playerId: string,
     updates: { name?: string; avatar?: string }
   ) => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      return;
-    }
     commitState((prev) => {
       const canRename =
-        (prev.players.every((p) => p.status === 'AVAILABLE') && prev.status !== 'COMPLETED') ||
-        prev.adminEditUnlocked;
+        prev.players.every((p) => p.status === 'AVAILABLE') && prev.status !== 'COMPLETED';
       return {
         ...prev,
         players: prev.players.map((p) => {
@@ -657,298 +481,96 @@ export default function App() {
         }),
       };
     });
-    if (backendConnectedRef.current) {
-      if (updates.avatar && updates.avatar.startsWith('data:image/')) {
-        uploadMediaApi(updates.avatar, `${playerId}_avatar`)
-          .then((u) => {
-            enqueueBackendActions([
-              { type: 'UPDATE_PLAYER', playerId, updates: { name: updates.name, avatar: u.url } },
-            ]);
-          })
-          .catch((e: any) => notify('error', e?.message || 'Failed to upload player photo to SQLite.'));
-      } else {
-        enqueueBackendActions([
-          { type: 'UPDATE_PLAYER', playerId, updates },
-        ]);
-      }
-    }
-    notify('success', 'Player profile saved.');
-  };
-
-  const handleSaveSetup = (nextState: AuctionState): { ok: boolean; error?: string } => {
-    const authErr = ensureAdminIfConnected();
-    if (authErr) {
-      notify('error', authErr);
-      return { ok: false, error: authErr };
-    }
-    const check = validateConfiguration(nextState.config, nextState.teams, nextState.players);
-    if (!check.valid) {
-      return { ok: false, error: check.errors[0] };
-    }
-    commitState(() => nextState);
-    if (backendConnectedRef.current) {
-      const syncSetupAsync = async () => {
-        const capAlpha =
-          nextState.teams.alpha.captainAvatar?.startsWith('data:image/')
-            ? (await uploadMediaApi(nextState.teams.alpha.captainAvatar, 'captain_alpha')).url
-            : nextState.teams.alpha.captainAvatar;
-        const capBravo =
-          nextState.teams.bravo.captainAvatar?.startsWith('data:image/')
-            ? (await uploadMediaApi(nextState.teams.bravo.captainAvatar, 'captain_bravo')).url
-            : nextState.teams.bravo.captainAvatar;
-        const uploadedPlayers = await Promise.all(
-          nextState.players.map(async (p) => {
-            const avatar = p.avatar?.startsWith('data:image/')
-              ? (await uploadMediaApi(p.avatar, `${p.id}_setup`)).url
-              : p.avatar;
-            return {
-              id: p.id,
-              name: p.name,
-              tier: p.tier,
-              basePrice: p.basePrice,
-              photo: avatar,
-            };
-          })
-        );
-        enqueueBackendActions([
-          {
-            type: 'SAVE_SETUP',
-            nextState: {
-              ...nextState,
-              teams: {
-                alpha: { ...nextState.teams.alpha, captainAvatar: capAlpha },
-                bravo: { ...nextState.teams.bravo, captainAvatar: capBravo },
-              },
-              players: uploadedPlayers.map((up, i) => ({
-                ...nextState.players[i],
-                avatar: up.photo || nextState.players[i].avatar,
-              })),
-            },
-          },
-        ]);
-      };
-      syncSetupAsync().catch((e: any) =>
-        notify('error', e?.message || 'Failed to save setup configuration to SQLite.')
-      );
-    }
-    return { ok: true };
-  };
-
-  const handleToggleAdminUnlock = (unlocked: boolean) => {
-    replacePresent((prev) => ({ ...prev, adminEditUnlocked: unlocked }));
-    notify(
-      unlocked ? 'info' : 'success',
-      unlocked
-        ? 'Admin Edit Mode unlocked (authorized admin controls active).'
-        : 'Admin Edit Mode locked.'
-    );
-  };
-
-  const handleUpdateAdminPin = (pin: string) => {
-    replacePresent((prev) => ({ ...prev, adminPin: pin }));
+    notify('success', 'Player preview updated in Arena.');
   };
 
   const handleStartSpin = () =>
-    runAction((curr) => startSpin(curr), {
-      recordHistory: false,
-      serverActions: () => [{ type: 'START_SPIN' }],
-    });
+    runAction((curr) => startSpin(curr), { recordHistory: false });
 
   const handleCompleteSpin = (playerId: string) =>
-    runAction((curr) => completeSpin(curr, playerId), {
-      recordHistory: true,
-      serverActions: () => [{ type: 'COMPLETE_SPIN', playerId }],
-    });
+    runAction((curr) => completeSpin(curr, playerId), { recordHistory: true });
 
   const handleEnterAuction = () =>
-    runAction((curr) => enterAuction(curr), {
-      recordHistory: true,
-      serverActions: () => [{ type: 'ENTER_AUCTION' }],
-    });
+    runAction((curr) => enterAuction(curr), { recordHistory: true });
 
   const handleQuickDraw = () =>
-    runAction((curr) => quickDrawPlayer(curr), {
-      recordHistory: true,
-      serverActions: (res) =>
-        res.state.activePlayerId
-          ? [
-              { type: 'START_SPIN' },
-              { type: 'COMPLETE_SPIN', playerId: res.state.activePlayerId },
-              { type: 'ENTER_AUCTION' },
-            ]
-          : [],
-    });
+    runAction((curr) => quickDrawPlayer(curr), { recordHistory: true });
 
   const handleSelectIncrement = (increment: GlobalBidIncrement) =>
-    runAction((curr) => setGlobalBidIncrement(curr, increment), {
-      recordHistory: false,
-      serverActions: () => [{ type: 'SELECT_INCREMENT', increment }],
-    });
+    runAction((curr) => setGlobalBidIncrement(curr, increment), { recordHistory: false });
 
   const handlePlaceBid = (teamId: TeamId, incrementOverride?: GlobalBidIncrement) =>
-    runAction((curr) => placeBid(curr, teamId, incrementOverride), {
-      recordHistory: true,
-      serverActions: () => [{ type: 'PLACE_BID', teamId, incrementOverride }],
-    });
+    runAction((curr) => placeBid(curr, teamId, incrementOverride), { recordHistory: true });
 
   const handleFinalizeSale = () =>
-    runAction((curr) => finalizeBidSale(curr), {
-      recordHistory: true,
-      serverActions: () => [{ type: 'FINALIZE_SALE' }],
-    });
+    runAction((curr) => finalizeBidSale(curr), { recordHistory: true });
 
   const handleExecuteForceBuy = (winnerId?: TeamId) =>
-    runAction((curr) => executeForceBuyCoinFlip(curr, winnerId), {
-      recordHistory: true,
-      serverActions: (res) => [
-        {
-          type: 'FORCE_BUY_COIN_FLIP',
-          winnerId: winnerId ?? (res.state.lastSoldRecord?.teamId as TeamId | undefined),
-        },
-      ],
-    });
+    runAction((curr) => executeForceBuyCoinFlip(curr, winnerId), { recordHistory: true });
 
   const handleAcknowledgeSale = () =>
-    runAction((curr) => acknowledgeSaleAndProceed(curr), {
-      recordHistory: true,
-      serverActions: () => [{ type: 'ACK_SALE' }],
-    });
+    runAction((curr) => acknowledgeSaleAndProceed(curr), { recordHistory: true });
 
   const handleAutoCompleteSquad = () =>
-    runAction((curr) => autoCompleteRemainingSquad(curr), {
-      recordHistory: true,
-      serverActions: () => [{ type: 'AUTO_COMPLETE_SQUAD' }],
-    });
+    runAction((curr) => autoCompleteRemainingSquad(curr), { recordHistory: true });
 
   const handlePauseAuction = () =>
     runAction((curr) => pauseAuction(curr), {
       recordHistory: false,
-      showSuccessToast: 'Auction paused by Admin.',
-      serverActions: () => [{ type: 'PAUSE' }],
+      showSuccessToast: 'Auction paused.',
     });
 
   const handleResumeAuction = () =>
     runAction((curr) => resumeAuction(curr), {
       recordHistory: false,
       showSuccessToast: 'Auction resumed.',
-      serverActions: () => [{ type: 'RESUME' }],
     });
 
   const handleSkipActivePlayer = () =>
     runAction((curr) => skipActivePlayer(curr), {
       recordHistory: true,
       showSuccessToast: 'Active player skipped and returned to wheel pool.',
-      serverActions: () => [{ type: 'SKIP_PLAYER' }],
     });
 
   const handleDismissAutoBatch = () => {
     replacePresent((curr) => dismissAutoAssignedBatch(curr));
-    if (backendConnectedRef.current && authUserRef.current?.role === 'ADMIN') {
-      enqueueBackendActions([{ type: 'DISMISS_AUTO_BATCH' }]);
-    }
   };
 
   const handleReleasePlayer = (playerId: string) =>
     runAction((curr) => releasePlayerFromTeam(curr, playerId), {
       recordHistory: true,
       showSuccessToast: 'Player released and team purse refunded.',
-      serverActions: () => [{ type: 'RELEASE_PLAYER', playerId }],
     });
 
   const handleRemovePlayerFromPool = (playerId: string) =>
     runAction((curr) => removePlayerFromPool(curr, playerId), {
       recordHistory: true,
       showSuccessToast: 'Player removed from pool.',
-      serverActions: () => [{ type: 'REMOVE_PLAYER', playerId }],
     });
 
-  const derivedGameAnalytics = leagueSnapshot.backendConnected
+  const derivedGameAnalytics = leagueSnapshot
     ? leagueSnapshotToGameAnalyticsState(leagueSnapshot, selectedTournamentId)
-    : offlineGameAnalytics;
-
-  const handleUpdateGameAnalytics = (next: GameAnalyticsState) => {
-    if (!leagueSnapshot.backendConnected) {
-      setOfflineGameAnalytics(next);
-      return;
-    }
-    if (authUser?.role !== 'ADMIN') {
-      notify('error', 'Admin sign-in in #admin required to modify match telemetry.');
-      return;
-    }
-    // Sync changed matches to SQLite backend
-    const changed = next.matches.filter((m) => {
-      const prevM = derivedGameAnalytics.matches.find((pm) => pm.id === m.id);
-      return !prevM || JSON.stringify(prevM) !== JSON.stringify(m);
-    });
-    if (changed.length === 0) {
-      notify('info', 'No match telemetry changes detected.');
-      return;
-    }
-    Promise.all(
-      changed.map(async (m) => {
-        const uploadedScreens = await Promise.all(
-          (m.screenshots ?? []).map(async (src) =>
-            src.startsWith('data:image/')
-              ? (await uploadMediaApi(src, `match_${m.matchNumber}_shot`)).url
-              : src
-          )
-        );
-        return updateMatchApi(m.id, {
-          status: m.status,
-          published: m.published,
-          scheduledAt: m.date || m.scheduledDayLabel,
-          winnerTeamId: m.winnerId,
-          mvpPlayerIds: m.mvpPlayerIds,
-          notes: m.notes,
-          screenshots: uploadedScreens,
-          performances: m.playerStats.map((ps) => {
-            const pl = next.players.find((x) => x.id === ps.playerId);
-            return {
-              playerId: ps.playerId,
-              teamId: pl?.teamId ?? 'ace',
-              eliminations: ps.eliminations,
-              damageDealt: ps.damageDealt,
-              damageTaken: ps.damageTaken,
-              timesEliminated: ps.timesEliminated,
-              assists: ps.assists,
-              survivalTimeSeconds: ps.survivalTimeSeconds,
-              placementContribution: ps.placementContribution,
-            };
-          }),
-        });
-      })
-    )
-      .then((results) => {
-        const last = results[results.length - 1];
-        if (last?.snapshot) {
-          setLeagueSnapshot(last.snapshot);
-        }
-        notify('success', 'Match scorecard & performances committed to SQLite.');
-      })
-      .catch((err: any) => {
-        notify('error', err?.message || 'Failed to save match telemetry to SQLite.');
-      });
-  };
+    : null;
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-surface">
-        <BroadcastHeader
-          currentRoute={route}
-          onNavigate={navigate}
-          state={state}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onToggleSound={handleToggleSound}
-          onUpdateSoundSettings={handleUpdateSoundSettings}
-          onToggleFullscreen={handleToggleFullscreen}
-          onOpenReset={() => setResetOpen(true)}
-        />
+    <div className="min-h-screen flex flex-col bg-surface">
+      <BroadcastHeader
+        currentRoute={route}
+        onNavigate={navigate}
+        state={state}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onToggleSound={handleToggleSound}
+        onUpdateSoundSettings={handleUpdateSoundSettings}
+        onToggleFullscreen={handleToggleFullscreen}
+        onOpenReset={() => setResetOpen(true)}
+      />
 
-        {/* League Context & Sync Ticker */}
-        {['home', 'tournaments', 'auctions', 'matches', 'players', 'market', 'analytics'].includes(
+      {/* League Context & Sync Ticker */}
+      {leagueSnapshot &&
+        ['home', 'tournaments', 'auctions', 'matches', 'players', 'market', 'analytics'].includes(
           route
         ) && (
           <div className="border-b border-outline bg-surface px-4 py-2 lg:px-6">
@@ -972,347 +594,307 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 uppercase tracking-wider ${
-                    leagueSnapshot.backendConnected
-                      ? 'border-success/35 bg-success/10 text-emerald-300'
-                      : 'border-amber-400/40 bg-amber-500/10 text-amber-300'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      leagueSnapshot.backendConnected ? 'bg-success' : 'bg-amber-400'
-                    }`}
-                  />
-                  {leagueSnapshot.backendConnected ? 'SQLite Live Sync' : 'Read-Only Preview'}
+                <span className="inline-flex items-center gap-1.5 rounded-sm border border-success/35 bg-success/10 px-2 py-0.5 uppercase tracking-wider text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                  SQLite Live Sync
                 </span>
-
-                <button
-                  type="button"
-                  onClick={() => navigate('game-analytics')}
-                  className="rounded-sm border border-outline bg-surface-card px-2.5 py-0.5 font-bold uppercase tracking-wider text-on-surface-muted transition-colors hover:border-outline-strong hover:text-on-surface"
-                >
-                  Series Scorecards
-                </button>
               </div>
             </div>
           </div>
         )}
 
-        {syncError && (
-          <div className="mx-auto w-full max-w-7xl px-4 pt-4 lg:px-6">
-            <StatusNotice
-              variant="error"
-              compact
-              title="Live League Sync Interrupted"
-              description={syncError}
-              action={
-                <button
-                  type="button"
-                  onClick={() => void refreshLeagueState()}
-                  className="rounded-sm border border-outline-strong bg-surface-card px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-on-surface hover:border-primary"
-                >
-                  Retry Sync
-                </button>
-              }
-            />
-          </div>
-        )}
+      {syncError && leagueSnapshot && (
+        <div className="mx-auto w-full max-w-7xl px-4 pt-4 lg:px-6">
+          <StatusNotice
+            variant="error"
+            compact
+            title="Live League Sync Interrupted"
+            description={syncError}
+            action={
+              <button
+                type="button"
+                onClick={() => void refreshLeagueState()}
+                className="rounded-sm border border-outline-strong bg-surface-card px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-on-surface hover:border-primary"
+              >
+                Retry Sync
+              </button>
+            }
+          />
+        </div>
+      )}
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={route}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="flex-1 flex flex-col"
-          >
-            {initialLoading && ['home', 'tournaments', 'auctions', 'matches', 'players', 'market', 'analytics'].includes(route) && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <LoadingSkeletonGrid count={4} />
-              </div>
-            )}
+      <div key={route} className="flex-1 flex flex-col animate-route-enter">
+        <Suspense
+          fallback={
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <LoadingSkeletonGrid count={4} />
+            </div>
+          }
+        >
+          {initialLoading && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <LoadingSkeletonGrid count={4} />
+            </div>
+          )}
 
-            {!initialLoading && route === 'home' && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <LeagueTournamentViews
-                  section="home"
-                  snapshot={leagueSnapshot}
-                  selectedTournamentId={selectedTournamentId}
-                  onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-                  onSelectTeam={(tid) => setCentralTeamId(tid)}
-                  onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
-                />
-              </div>
-            )}
+          {!initialLoading && !leagueSnapshot && (
+            <div className="mx-auto w-full max-w-4xl px-4 py-10 lg:px-6">
+              <StatusNotice
+                variant="error"
+                title="Database Connection Unavailable"
+                description={
+                  syncError ||
+                  'Could not load authoritative tournament data from /api/league/snapshot. Ensure the Express/SQLite server is running (npm start or npm run server).'
+                }
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInitialLoading(true);
+                      void refreshLeagueState();
+                    }}
+                    className="rounded-sm bg-primary px-4 py-1.5 font-mono text-xs font-bold uppercase text-on-primary"
+                  >
+                    Retry Connection
+                  </button>
+                }
+              />
+            </div>
+          )}
 
-            {!initialLoading && route === 'tournaments' && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <TournamentsAndHistoryView
-                  snapshot={leagueSnapshot}
-                  selectedTournamentId={selectedTournamentId}
-                  onSelectTournament={(tid) => setSelectedTournamentId(tid)}
-                  onNavigateToSection={(tab) => navigate(tab as ScreenRoute)}
-                />
-              </div>
-            )}
+          {!initialLoading && leagueSnapshot && route === 'home' && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <LeagueTournamentViews
+                section="home"
+                snapshot={leagueSnapshot}
+                selectedTournamentId={selectedTournamentId}
+                onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+                onSelectTeam={(tid) => setCentralTeamId(tid)}
+                onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
+              />
+            </div>
+          )}
 
-            {!initialLoading && route === 'auctions' && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <AuctionsAndRostersView
-                  snapshot={leagueSnapshot}
-                  selectedTournamentId={selectedTournamentId}
-                  onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-                  onSelectTeam={(tid) => setCentralTeamId(tid)}
-                  onOpenInteractiveArena={() => navigate('arena')}
-                />
-              </div>
-            )}
+          {!initialLoading && leagueSnapshot && route === 'tournaments' && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <TournamentsAndHistoryView
+                snapshot={leagueSnapshot}
+                selectedTournamentId={selectedTournamentId}
+                onSelectTournament={(tid) => setSelectedTournamentId(tid)}
+                onNavigateToSection={(tab) => navigate(tab as ScreenRoute)}
+              />
+            </div>
+          )}
 
-            {!initialLoading && route === 'matches' && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <LeagueTournamentViews
-                  section="matches"
-                  snapshot={leagueSnapshot}
-                  selectedTournamentId={selectedTournamentId}
-                  onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-                  onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
-                />
-              </div>
-            )}
+          {!initialLoading && leagueSnapshot && route === 'auctions' && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <AuctionsAndRostersView
+                snapshot={leagueSnapshot}
+                selectedTournamentId={selectedTournamentId}
+                onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+                onSelectTeam={(tid) => setCentralTeamId(tid)}
+                onOpenInteractiveArena={() => navigate('arena')}
+              />
+            </div>
+          )}
 
-            {!initialLoading && route === 'players' && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <LeagueTournamentViews
-                  section="players"
-                  snapshot={leagueSnapshot}
-                  selectedTournamentId={selectedTournamentId}
-                  onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-                  onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
-                />
-              </div>
-            )}
+          {!initialLoading && leagueSnapshot && route === 'matches' && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <LeagueTournamentViews
+                section="matches"
+                snapshot={leagueSnapshot}
+                selectedTournamentId={selectedTournamentId}
+                onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+                onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
+              />
+            </div>
+          )}
 
-            {!initialLoading && route === 'market' && (
-              <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
-                <MarketAndValuationView
-                  snapshot={leagueSnapshot}
-                  selectedTournamentId={selectedTournamentId}
-                  onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-                  onSelectTeam={(tid) => setCentralTeamId(tid)}
-                  onNotify={notify}
-                />
-              </div>
-            )}
+          {!initialLoading && leagueSnapshot && route === 'players' && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <LeagueTournamentViews
+                section="players"
+                snapshot={leagueSnapshot}
+                selectedTournamentId={selectedTournamentId}
+                onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+                onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
+              />
+            </div>
+          )}
 
-            {!initialLoading && route === 'analytics' && (
-              <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 lg:px-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
-                  <div>
-                    <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-muted">
-                      BROADCAST ANALYTICS HUB
-                    </div>
-                    <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-on-surface sm:text-[30px]">
-                      COMBAT TELEMETRY &amp; AUCTION FINANCE
-                    </h2>
+          {!initialLoading && leagueSnapshot && route === 'market' && (
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">
+              <MarketAndValuationView
+                snapshot={leagueSnapshot}
+                selectedTournamentId={selectedTournamentId}
+                onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+                onSelectTeam={(tid) => setCentralTeamId(tid)}
+                onNotify={notify}
+              />
+            </div>
+          )}
+
+          {!initialLoading && leagueSnapshot && route === 'analytics' && (
+            <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 lg:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
+                <div>
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-muted">
+                    BROADCAST ANALYTICS HUB
                   </div>
-
-                  <div className="inline-flex flex-wrap rounded-sm border border-outline-strong bg-surface-secondary p-0.5 font-mono text-[11px] font-bold uppercase">
-                    <button
-                      type="button"
-                      onClick={() => setAnalyticsSubTab('combat')}
-                      className={`rounded-sm px-3 py-1 transition-colors ${
-                        analyticsSubTab === 'combat'
-                          ? 'bg-primary text-on-primary'
-                          : 'text-on-surface-muted hover:text-on-surface'
-                      }`}
-                    >
-                      Team &amp; Combat
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAnalyticsSubTab('finance')}
-                      className={`rounded-sm px-3 py-1 transition-colors ${
-                        analyticsSubTab === 'finance'
-                          ? 'bg-primary text-on-primary'
-                          : 'text-on-surface-muted hover:text-on-surface'
-                      }`}
-                    >
-                      Auction Finance
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAnalyticsSubTab('series')}
-                      className={`rounded-sm px-3 py-1 transition-colors ${
-                        analyticsSubTab === 'series'
-                          ? 'bg-primary text-on-primary'
-                          : 'text-on-surface-muted hover:text-on-surface'
-                      }`}
-                    >
-                      Bo9 Deep Dive
-                    </button>
-                  </div>
+                  <h2 className="font-headline text-2xl font-bold uppercase tracking-wide text-on-surface sm:text-[30px]">
+                    COMBAT TELEMETRY &amp; AUCTION FINANCE
+                  </h2>
                 </div>
 
-                {analyticsSubTab === 'combat' && (
-                  <LeagueTournamentViews
-                    section="analytics"
-                    snapshot={leagueSnapshot}
-                    selectedTournamentId={selectedTournamentId}
-                    onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-                    onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
-                  />
-                )}
-                {analyticsSubTab === 'finance' && (
-                  <AnalyticsPage state={state} onNavigate={navigate} onNotify={notify} />
-                )}
-                {analyticsSubTab === 'series' && (
-                  <GameAnalyticsPage
-                    state={derivedGameAnalytics}
-                    onUpdateState={handleUpdateGameAnalytics}
-                    onResetAll={() => {
-                      if (leagueSnapshot.backendConnected) {
-                        notify('info', 'Season 1 official database records cannot be overwritten locally.');
-                        return;
-                      }
-                      setOfflineGameAnalytics(createInitialGameAnalyticsState());
-                      notify('info', 'Restored official Team Ace vs INTREPID Match 1–2 seed data.');
-                    }}
-                    onNotify={notify}
-                  />
-                )}
+                <div className="inline-flex flex-wrap rounded-sm border border-outline-strong bg-surface-secondary p-0.5 font-mono text-[11px] font-bold uppercase">
+                  <button
+                    type="button"
+                    onClick={() => setAnalyticsSubTab('combat')}
+                    className={`rounded-sm px-3 py-1 transition-colors ${analyticsSubTab === 'combat'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface'
+                      }`}
+                  >
+                    Team &amp; Combat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnalyticsSubTab('finance')}
+                    className={`rounded-sm px-3 py-1 transition-colors ${analyticsSubTab === 'finance'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface'
+                      }`}
+                  >
+                    Auction Finance
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnalyticsSubTab('series')}
+                    className={`rounded-sm px-3 py-1 transition-colors ${analyticsSubTab === 'series'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface'
+                      }`}
+                  >
+                    Bo9 Deep Dive
+                  </button>
+                </div>
               </div>
-            )}
 
-            {route === 'admin' && (
-              <div className="mx-auto w-full max-w-7xl px-gutter-md lg:px-gutter-lg py-6">
-                <LeagueAdminConsole
+              {analyticsSubTab === 'combat' && (
+                <LeagueTournamentViews
+                  section="analytics"
                   snapshot={leagueSnapshot}
                   selectedTournamentId={selectedTournamentId}
-                  onSelectTournament={(tid) => setSelectedTournamentId(tid)}
-                  authUser={authUser}
-                  onAuthChange={setAuthUser}
-                  onSnapshotUpdate={(next) => setLeagueSnapshot(next)}
-                  onOpenInteractiveArena={() => navigate('arena')}
-                  onNotify={notify}
+                  onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+                  onSelectTeam={(tid) => setCentralTeamId(tid)}
+                  onNavigateTab={(tab) => navigate(tab as ScreenRoute)}
                 />
-              </div>
-            )}
+              )}
+              {analyticsSubTab === 'finance' && (
+                <AnalyticsPage state={state} onNavigate={navigate} onNotify={notify} />
+              )}
+              {analyticsSubTab === 'series' && derivedGameAnalytics && (
+                <GameAnalyticsPage state={derivedGameAnalytics} />
+              )}
+            </div>
+          )}
 
-            {route === 'setup' && (
-              <AdminSetup
-                state={state}
-                canUndo={canUndo}
-                onSaveSetup={handleSaveSetup}
-                onToggleAdminUnlock={handleToggleAdminUnlock}
-                onUpdateAdminPin={handleUpdateAdminPin}
-                onPauseAuction={handlePauseAuction}
-                onResumeAuction={handleResumeAuction}
-                onSkipActivePlayer={handleSkipActivePlayer}
-                onUndo={handleUndo}
-                onUpdateSoundSettings={handleUpdateSoundSettings}
-                onNavigate={navigate}
-                onResetToOfficial={() => setResetOpen(true)}
-                onNotify={notify}
-              />
-            )}
+          {!initialLoading && leagueSnapshot && route === 'rankings' && (
+            <PlayerRankings
+              state={state}
+              onNavigate={navigate}
+              onUpdatePlayer={handleUpdatePlayer}
+              onRemovePlayerFromPool={handleRemovePlayerFromPool}
+            />
+          )}
 
-            {route === 'rankings' && (
-              <PlayerRankings
-                state={state}
-                onNavigate={navigate}
-                onUpdatePlayer={handleUpdatePlayer}
-                onRemovePlayerFromPool={handleRemovePlayerFromPool}
-              />
-            )}
+          {!initialLoading && leagueSnapshot && route === 'selection' && (
+            <RandomSelection
+              state={state}
+              onNavigate={navigate}
+              onStartSpin={handleStartSpin}
+              onCompleteSpin={handleCompleteSpin}
+              onEnterAuction={handleEnterAuction}
+              onAutoCompleteSquad={handleAutoCompleteSquad}
+              onToggleSound={handleToggleSound}
+            />
+          )}
 
-            {route === 'selection' && (
-              <RandomSelection
-                state={state}
-                onNavigate={navigate}
-                onStartSpin={handleStartSpin}
-                onCompleteSpin={handleCompleteSpin}
-                onEnterAuction={handleEnterAuction}
-                onAutoCompleteSquad={handleAutoCompleteSquad}
-                onToggleSound={handleToggleSound}
-              />
-            )}
+          {!initialLoading && leagueSnapshot && route === 'arena' && (
+            <LiveAuctionArena
+              state={state}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              onOpenReset={() => setResetOpen(true)}
+              onNavigate={navigate}
+              onSelectIncrement={handleSelectIncrement}
+              onPlaceBid={handlePlaceBid}
+              onFinalizeSale={handleFinalizeSale}
+              onExecuteForceBuy={handleExecuteForceBuy}
+              onAcknowledgeSale={handleAcknowledgeSale}
+              onAutoCompleteSquad={handleAutoCompleteSquad}
+              onDismissAutoBatch={handleDismissAutoBatch}
+              onPauseAuction={handlePauseAuction}
+              onResumeAuction={handleResumeAuction}
+              onSkipActivePlayer={handleSkipActivePlayer}
+              onQuickDraw={handleQuickDraw}
+              onReleasePlayer={handleReleasePlayer}
+            />
+          )}
 
-            {route === 'arena' && (
-              <LiveAuctionArena
-                state={state}
-                canUndo={canUndo}
-                canRedo={canRedo}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-                onOpenReset={() => setResetOpen(true)}
-                onNavigate={navigate}
-                onSelectIncrement={handleSelectIncrement}
-                onPlaceBid={handlePlaceBid}
-                onFinalizeSale={handleFinalizeSale}
-                onExecuteForceBuy={handleExecuteForceBuy}
-                onAcknowledgeSale={handleAcknowledgeSale}
-                onAutoCompleteSquad={handleAutoCompleteSquad}
-                onDismissAutoBatch={handleDismissAutoBatch}
-                onPauseAuction={handlePauseAuction}
-                onResumeAuction={handleResumeAuction}
-                onSkipActivePlayer={handleSkipActivePlayer}
-                onQuickDraw={handleQuickDraw}
-                onReleasePlayer={handleReleasePlayer}
-              />
-            )}
+          {!initialLoading && leagueSnapshot && route === 'rosters' && (
+            <TeamRosters
+              state={state}
+              onNavigate={navigate}
+              onReleasePlayer={handleReleasePlayer}
+            />
+          )}
 
-            {route === 'rosters' && (
-              <TeamRosters
-                state={state}
-                onNavigate={navigate}
-                onReleasePlayer={handleReleasePlayer}
-              />
-            )}
+          {!initialLoading && leagueSnapshot && route === 'game-analytics' && derivedGameAnalytics && (
+            <GameAnalyticsPage state={derivedGameAnalytics} />
+          )}
 
-            {route === 'game-analytics' && (
-              <GameAnalyticsPage
-                state={derivedGameAnalytics}
-                onUpdateState={handleUpdateGameAnalytics}
-                onResetAll={() => {
-                  if (leagueSnapshot.backendConnected) {
-                    notify('info', 'Season 1 official database records cannot be overwritten locally.');
-                    return;
-                  }
-                  setOfflineGameAnalytics(createInitialGameAnalyticsState());
-                  notify('info', 'Restored official Team Ace vs INTREPID Match 1–2 seed data.');
-                }}
-                onNotify={notify}
-              />
-            )}
-
-            {route === 'results' && <FinalResults state={state} onNotify={notify} />}
-          </motion.div>
-        </AnimatePresence>
-
-        <CentralPlayerModal
-          snapshot={leagueSnapshot}
-          playerId={centralPlayerId}
-          onClose={() => setCentralPlayerId(null)}
-        />
-
-        <CentralTeamModal
-          snapshot={leagueSnapshot}
-          tournamentId={selectedTournamentId}
-          teamId={centralTeamId}
-          onClose={() => setCentralTeamId(null)}
-          onSelectPlayer={(pid) => setCentralPlayerId(pid)}
-        />
-
-        <ResetDialog
-          open={resetOpen}
-          onCancel={() => setResetOpen(false)}
-          onConfirm={handleConfirmReset}
-        />
-
-        <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+          {!initialLoading && leagueSnapshot && route === 'results' && (
+            <FinalResults state={state} onNotify={notify} />
+          )}
+        </Suspense>
       </div>
-    </MotionConfig>
+
+      {leagueSnapshot && (centralPlayerId !== null || centralTeamId !== null) && (
+        <Suspense fallback={null}>
+          {centralPlayerId !== null && (
+            <CentralPlayerModal
+              snapshot={leagueSnapshot}
+              playerId={centralPlayerId}
+              onClose={() => setCentralPlayerId(null)}
+            />
+          )}
+
+          {centralTeamId !== null && (
+            <CentralTeamModal
+              snapshot={leagueSnapshot}
+              tournamentId={selectedTournamentId}
+              teamId={centralTeamId}
+              onClose={() => setCentralTeamId(null)}
+              onSelectPlayer={(pid) => setCentralPlayerId(pid)}
+            />
+          )}
+        </Suspense>
+      )}
+
+      {resetOpen && (
+        <Suspense fallback={null}>
+          <ResetDialog
+            open={resetOpen}
+            onCancel={() => setResetOpen(false)}
+            onConfirm={handleConfirmReset}
+          />
+        </Suspense>
+      )}
+
+      <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+    </div>
   );
 }

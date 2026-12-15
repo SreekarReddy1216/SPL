@@ -349,6 +349,43 @@ export function getOrInitLiveAuctionSession(
   });
 }
 
+/**
+ * Rebuilds live_auction_sessions deterministically from SQLite relational tables whenever
+ * admin console mutations alter auctions, lots, rosters, captains, or players.
+ */
+export function refreshLiveAuctionSessionFromDb(
+  db: DatabaseSync,
+  tournamentId: string
+): void {
+  const existing = db
+    .prepare(`SELECT version, history_json FROM live_auction_sessions WHERE tournament_id = ?`)
+    .get(tournamentId) as { version: number; history_json: string } | undefined;
+  if (!existing) return;
+
+  const ttsCount = (
+    db
+      .prepare(`SELECT COUNT(*) AS cnt FROM tournament_teams WHERE tournament_id = ?`)
+      .get(tournamentId) as { cnt: number }
+  ).cnt;
+  if (ttsCount < 2) return;
+
+  const built = buildLiveAuctionStateFromDb(db, tournamentId);
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE live_auction_sessions
+     SET auction_id = ?, team_alpha_id = ?, team_bravo_id = ?, auction_state_json = ?, version = ?, updated_at = ?
+     WHERE tournament_id = ?`
+  ).run(
+    built.auctionId,
+    built.teamAlphaId,
+    built.teamBravoId,
+    JSON.stringify(built.state),
+    existing.version + 1,
+    now,
+    tournamentId
+  );
+}
+
 function syncAuctionRelationalTables(
   db: DatabaseSync,
   tournamentId: string,

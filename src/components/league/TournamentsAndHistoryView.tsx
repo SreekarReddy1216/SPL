@@ -1,4 +1,5 @@
-import { Archive, Calendar, Eye, Layers, Trophy } from 'lucide-react';
+import { Eye, Layers, Trophy } from 'lucide-react';
+import { formatCroresShort, getCanonicalTournamentComputed } from '../../engine/leagueAnalytics';
 import type { LeagueSnapshot } from '../../types/league';
 import { SectionHeader, StatusNotice, StatusPill } from '../ui/BroadcastPrimitives';
 
@@ -15,12 +16,18 @@ export function TournamentsAndHistoryView({
   onSelectTournament,
   onNavigateToSection,
 }: TournamentsAndHistoryViewProps) {
+  const selectedTour =
+    snapshot.tournaments.find((t) => t.id === selectedTournamentId) ?? snapshot.tournaments[0];
+  const selectedComputed = selectedTour
+    ? getCanonicalTournamentComputed(snapshot, selectedTour.id)
+    : null;
+
   return (
     <div className="space-y-5">
       <SectionHeader
         eyebrow="MULTI-SEASON ARCHIVE & ACTIVE SEASONS"
-        title="TOURNAMENTS & CHAMPIONSHIP HISTORY"
-        subtitle="Inspect historical auctions, captaincy assignments, and match results across every season without altering archival data."
+        title="TOURNAMENTS & CHAMPIONSHIP REGISTRY"
+        subtitle="Compare seasons side-by-side and switch active tournament context without mixing historical rosters or auction totals."
       />
 
       {snapshot.tournaments.length === 0 ? (
@@ -30,119 +37,49 @@ export function TournamentsAndHistoryView({
           description="Create a tournament season from the League Admin Workspace."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {snapshot.tournaments.map((tour) => {
-            const isSelected = tour.id === selectedTournamentId;
-            const teamsInTour = snapshot.tournamentTeams.filter(
-              (tt) => tt.tournamentId === tour.id
-            );
-            const matchesInTour = snapshot.matches.filter((m) => m.tournamentId === tour.id);
-            const completedCount = matchesInTour.filter((m) => m.status === 'COMPLETED').length;
-            const champion = tour.championTeamId
-              ? snapshot.teams.find((t) => t.id === tour.championTeamId)
-              : null;
-
-            return (
-              <div
-                key={tour.id}
-                className={`broadcast-panel p-5 transition-colors ${
-                  isSelected ? 'border-primary' : 'hover:border-outline-strong'
-                }`}
-                style={{
-                  borderTopWidth: '2px',
-                  borderTopColor: isSelected ? '#F05A28' : '#262A35',
-                }}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-sm border border-outline-strong bg-surface px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-on-surface">
-                        {tour.season}
-                      </span>
-                      <StatusPill
-                        status={tour.status}
-                        tone={
-                          tour.status === 'LIVE'
-                            ? 'success'
-                            : tour.status === 'COMPLETED'
-                              ? 'gold'
-                              : tour.status === 'ARCHIVED'
-                                ? 'neutral'
-                                : 'warning'
-                        }
-                      />
-                      {isSelected && <StatusPill status="ACTIVE VIEW" tone="accent" />}
-                    </div>
-                    <h3 className="mt-2 font-headline text-2xl font-bold uppercase text-on-surface">
-                      {tour.name}
-                    </h3>
-                    <p className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] text-on-surface-muted">
-                      <Calendar className="h-3 w-3" /> {tour.startDate} – {tour.endDate} •{' '}
-                      {tour.game} • {tour.format}
-                    </p>
+        <>
+          {/* Mobile Season Cards */}
+          <div className="space-y-3 md:hidden">
+            {snapshot.tournaments.map((tour) => {
+              const comp = getCanonicalTournamentComputed(snapshot, tour.id);
+              const champion = tour.championTeamId
+                ? snapshot.teams.find((t) => t.id === tour.championTeamId)
+                : null;
+              const isSelected = tour.id === selectedTournamentId;
+              return (
+                <div
+                  key={tour.id}
+                  className={`broadcast-panel p-4 ${isSelected ? 'border-primary' : ''}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold uppercase text-on-surface">
+                      {tour.season}
+                    </span>
+                    <StatusPill status={tour.status} />
                   </div>
-
+                  <div className="mt-1 font-headline text-xl font-bold uppercase text-on-surface">
+                    {tour.name}
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-on-surface-muted tabular-nums">
+                    {comp.seriesScore.completedMatches}/{tour.totalMatches} Matches •{' '}
+                    {comp.seriesScore.totalEliminations} Elims • Spend{' '}
+                    {formatCroresShort(comp.financialSummary.totalSpentInr)}
+                  </div>
                   {champion && (
-                    <div className="rounded-sm border border-gold/40 bg-gold-container/50 px-3 py-1.5 text-right">
-                      <div className="font-mono text-[9px] uppercase text-gold">CHAMPION</div>
-                      <div className="flex items-center gap-1 font-headline text-base font-bold uppercase text-on-surface">
-                        <Trophy className="h-3.5 w-3.5 text-gold" /> {champion.name}
-                      </div>
+                    <div className="mt-1 font-mono text-xs text-gold">
+                      Champion: {champion.name}
                     </div>
                   )}
-                </div>
-
-                {/* Team Wins & Captains Snapshot */}
-                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {teamsInTour.map((tt) => {
-                    const team = snapshot.teams.find((t) => t.id === tt.teamId);
-                    const cap = snapshot.players.find((p) => p.id === tt.captainPlayerId);
-                    const wins = matchesInTour.filter(
-                      (m) => m.status === 'COMPLETED' && m.winnerTeamId === tt.teamId
-                    ).length;
-
-                    return (
-                      <div
-                        key={tt.id}
-                        className="broadcast-subpanel flex items-center justify-between px-3 py-2"
-                        style={{ borderLeftWidth: '2px', borderLeftColor: team?.accentHex || '#262A35' }}
-                      >
-                        <div>
-                          <div
-                            className="font-headline text-base font-bold uppercase"
-                            style={{ color: team?.accentHex || '#F4F5F7' }}
-                          >
-                            {team?.name ?? tt.teamId}
-                          </div>
-                          <div className="font-mono text-[10px] text-on-surface-muted">
-                            Captain: <span className="text-on-surface">{cap?.name ?? 'TBD'}</span>
-                          </div>
-                        </div>
-                        <div className="text-right font-mono tabular-nums">
-                          <div className="text-lg font-bold text-on-surface">{wins}W</div>
-                          <div className="text-[9px] text-on-surface-muted">MATCHES</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-3">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-on-surface-muted">
-                    {tour.status === 'ARCHIVED' && <Archive className="h-3 w-3" />}
-                    {completedCount} / {tour.totalMatches} Matches Completed
-                  </span>
-
-                  <div className="flex flex-wrap gap-2">
+                  <div className="mt-3 flex gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         onSelectTournament(tour.id);
                         onNavigateToSection('home');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-sm border border-outline-strong bg-surface-elevated px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-on-surface transition-colors hover:border-primary"
+                      className="rounded-sm border border-outline-strong bg-surface-secondary px-3 py-1 font-mono text-[10px] font-bold uppercase text-on-surface"
                     >
-                      <Eye className="h-3.5 w-3.5" /> Inspect Season
+                      Inspect
                     </button>
                     <button
                       type="button"
@@ -150,16 +87,174 @@ export function TournamentsAndHistoryView({
                         onSelectTournament(tour.id);
                         onNavigateToSection('auctions');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-sm border border-outline bg-surface px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-on-surface-muted transition-colors hover:border-outline-strong hover:text-on-surface"
+                      className="rounded-sm border border-outline bg-surface px-3 py-1 font-mono text-[10px] font-bold uppercase text-on-surface-muted"
                     >
-                      <Layers className="h-3.5 w-3.5" /> Auction &amp; Rosters
+                      Rosters
                     </button>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Multi-Season Registry Table (Replaces repetitive card grid!) */}
+          <div className="hidden broadcast-table-wrap md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-mono text-xs tabular-nums">
+                <thead>
+                  <tr className="border-b border-outline bg-surface-secondary text-[10px] uppercase text-on-surface-muted">
+                    <th className="px-4 py-2.5">Season</th>
+                    <th className="px-3 py-2.5">Tournament Title &amp; Schedule</th>
+                    <th className="px-2 py-2.5">Status</th>
+                    <th className="px-2 py-2.5 text-right">Matches</th>
+                    <th className="px-2 py-2.5 text-right">Elims</th>
+                    <th className="px-2 py-2.5 text-right">Auction Spend</th>
+                    <th className="px-3 py-2.5">Champion / Leader</th>
+                    <th className="px-4 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {snapshot.tournaments.map((tour) => {
+                    const isSelected = tour.id === selectedTournamentId;
+                    const comp = getCanonicalTournamentComputed(snapshot, tour.id);
+                    const champion = tour.championTeamId
+                      ? snapshot.teams.find((t) => t.id === tour.championTeamId)
+                      : null;
+
+                    return (
+                      <tr
+                        key={tour.id}
+                        className={`border-b border-outline/60 last:border-none ${
+                          isSelected ? 'bg-surface-elevated/45' : 'hover:bg-surface-elevated/30'
+                        }`}
+                      >
+                        <td className="px-4 py-3 font-bold text-on-surface">
+                          <div>{tour.season}</div>
+                          {isSelected && <StatusPill status="VIEWING" tone="accent" />}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-sans text-sm font-bold text-on-surface">
+                            {tour.name}
+                          </div>
+                          <div className="text-[10px] text-on-surface-muted">
+                            {tour.startDate} – {tour.endDate} • {tour.format}
+                          </div>
+                        </td>
+                        <td className="px-2 py-3">
+                          <StatusPill
+                            status={tour.status}
+                            tone={
+                              tour.status === 'LIVE'
+                                ? 'success'
+                                : tour.status === 'COMPLETED'
+                                  ? 'gold'
+                                  : tour.status === 'ARCHIVED'
+                                    ? 'neutral'
+                                    : 'warning'
+                            }
+                          />
+                        </td>
+                        <td className="px-2 py-3 text-right font-bold text-on-surface">
+                          {comp.seriesScore.completedMatches}/{tour.totalMatches}
+                        </td>
+                        <td className="px-2 py-3 text-right text-on-surface">
+                          {comp.seriesScore.totalEliminations}
+                        </td>
+                        <td className="px-2 py-3 text-right font-bold text-gold">
+                          {formatCroresShort(comp.financialSummary.totalSpentInr)}
+                        </td>
+                        <td className="px-3 py-3">
+                          {champion ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-gold">
+                              <Trophy className="h-3.5 w-3.5" /> {champion.name}
+                            </span>
+                          ) : (
+                            <span className="text-on-surface-muted">
+                              {comp.seriesScore.teamAWins} – {comp.seriesScore.teamBWins} Series
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectTournament(tour.id);
+                                onNavigateToSection('home');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-sm border border-outline-strong bg-surface-secondary px-2.5 py-1 text-[10px] font-bold uppercase text-on-surface hover:border-primary"
+                            >
+                              <Eye className="h-3 w-3" /> Inspect
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectTournament(tour.id);
+                                onNavigateToSection('auctions');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-sm border border-outline bg-surface px-2.5 py-1 text-[10px] font-bold uppercase text-on-surface-muted hover:text-on-surface"
+                            >
+                              <Layers className="h-3 w-3" /> Rosters
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Active Season Captains & Franchise Record Strip */}
+          {selectedTour && selectedComputed && (
+            <div className="broadcast-panel p-4">
+              <div className="mb-3 flex items-center justify-between border-b border-outline pb-2">
+                <span className="font-headline text-lg font-bold uppercase text-on-surface">
+                  {selectedTour.season} Franchise Assignments &amp; Captained Records
+                </span>
+                <span className="font-mono text-[10px] uppercase text-on-surface-muted">
+                  Overall MVP:{' '}
+                  <strong className="text-gold">
+                    {selectedTour.overallMvpPlayerId
+                      ? snapshot.players.find((p) => p.id === selectedTour.overallMvpPlayerId)?.name ?? 'Declared'
+                      : 'Pending Declaration'}
+                  </strong>
+                </span>
               </div>
-            );
-          })}
-        </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {selectedComputed.teams.map((tv) => (
+                  <div
+                    key={tv.tournamentTeam.id}
+                    className="broadcast-subpanel flex items-center justify-between px-4 py-3 font-mono text-xs tabular-nums"
+                    style={{ borderLeftWidth: '3px', borderLeftColor: tv.team.accentHex }}
+                  >
+                    <div>
+                      <div
+                        className="font-headline text-xl font-bold uppercase"
+                        style={{ color: tv.team.accentHex }}
+                      >
+                        {tv.team.name}
+                      </div>
+                      <div className="text-[11px] text-on-surface-muted">
+                        Captain: <strong className="text-on-surface">{tv.captain?.name ?? 'TBD'}</strong> •{' '}
+                        Spent {formatCroresShort(tv.totalSpentInr)}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-lg font-bold text-on-surface">
+                        {tv.wins}W – {tv.losses}L
+                      </div>
+                      <div className="text-[10px] text-on-surface-muted">
+                        {tv.totalEliminations ?? 0} Elims • {tv.mvpCount} MVP
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
