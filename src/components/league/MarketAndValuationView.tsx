@@ -529,7 +529,7 @@ export function MarketAndValuationView({
                       {item.performanceScore !== null ? `${item.performanceScore}/100` : 'N/A'}
                     </span>
                   </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-outline pt-2 font-mono text-[11px] tabular-nums">
+                  <div className="mt-2.5 grid grid-cols-4 gap-1.5 border-t border-outline pt-2 font-mono text-[10px] tabular-nums">
                     <div>
                       <div className="text-[9px] text-on-surface-muted">ORIG BASE</div>
                       <div className="text-on-surface-muted">{formatCroresShort(item.auctionBasePriceInr)}</div>
@@ -537,6 +537,17 @@ export function MarketAndValuationView({
                     <div>
                       <div className="text-[9px] text-on-surface-muted">MARKET</div>
                       <div className="font-bold text-gold">{formatCroresShort(item.currentBasePriceInr)}</div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-on-surface-muted">S2 OPEN (√)</div>
+                      {(() => {
+                        const s2Conv = snapshot.season2Conversions?.find((c) => c.playerId === item.player.id);
+                        return (
+                          <div className="font-bold text-emerald-300">
+                            {s2Conv ? formatCroresShort(s2Conv.compressedOpeningInr) : '—'}
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div>
                       <div className="text-[9px] text-on-surface-muted">Δ VS BASE</div>
@@ -556,6 +567,16 @@ export function MarketAndValuationView({
             </div>
 
             <div className="hidden overflow-x-auto md:block">
+              {snapshot.season2Conversions && snapshot.season2Conversions.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline bg-amber-500/5 px-4 py-2 font-mono text-[10px]">
+                  <span className="font-bold text-amber-300">
+                    SEASON 2 COMPRESSION FORMULA: P_new = √(P_old × M)
+                  </span>
+                  <span className="text-on-surface-muted">
+                    Median (M): <strong className="text-on-surface">₹{(snapshot.season2Conversions[0].medianMarketPriceInr / 1e7).toFixed(3)} Cr</strong> • Version: <strong className="text-on-surface">{snapshot.season2Conversions[0].formulaVersion}</strong> • S1 Historical Market Values Preserved
+                  </span>
+                </div>
+              )}
               <table className="w-full text-left font-mono text-xs tabular-nums">
                 <thead>
                   <tr className="border-b border-outline bg-surface text-[10px] uppercase text-on-surface-muted">
@@ -563,7 +584,8 @@ export function MarketAndValuationView({
                     <th className="px-2 py-2.5 text-right">Prev Base</th>
                     <th className="px-2 py-2.5 text-right">Orig Base (X)</th>
                     <th className="px-2 py-2.5 text-right">Auction Paid</th>
-                    <th className="px-2 py-2.5 text-right">Final Market</th>
+                    <th className="px-2 py-2.5 text-right">Market (P_old)</th>
+                    <th className="px-2 py-2.5 text-right">S2 Open (√)</th>
                     <th className="px-2 py-2.5 text-right">Δ vs Orig Base</th>
                     <th className="px-2 py-2.5 text-right">Elims / MVPs</th>
                     <th className="px-2 py-2.5 text-right">Perf Score</th>
@@ -573,6 +595,7 @@ export function MarketAndValuationView({
                 <tbody>
                   {playerAnalytics.map((item) => {
                     const latestVal = valuationsForTour.find((v) => v.playerId === item.player.id);
+                    const s2Conv = snapshot.season2Conversions?.find((c) => c.playerId === item.player.id);
                     return (
                       <tr
                         key={item.player.id}
@@ -601,6 +624,9 @@ export function MarketAndValuationView({
                         </td>
                         <td className="px-2 py-2.5 text-right font-bold text-gold">
                           {formatCroresShort(item.currentBasePriceInr)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-bold text-emerald-300">
+                          {s2Conv ? formatCroresShort(s2Conv.compressedOpeningInr) : '—'}
                         </td>
                         <td className="px-2 py-2.5 text-right font-bold">
                           {latestVal ? (

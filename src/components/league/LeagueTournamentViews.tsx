@@ -4,6 +4,7 @@ import { classifyRating } from '../../engine/gameAnalyticsEngine';
 import {
   computeTournamentLeaderboard,
   formatCroresShort,
+  formatTournamentDate,
   getCanonicalTournamentComputed,
 } from '../../engine/leagueAnalytics';
 import type { LeagueMatchRecord, LeagueSnapshot } from '../../types/league';
@@ -22,6 +23,7 @@ interface LeagueTournamentViewsProps {
   selectedTournamentId: string;
   onSelectPlayer: (playerId: string) => void;
   onSelectTeam?: (teamId: string) => void;
+  onSelectTournament?: (tournamentId: string) => void;
   onNavigateTab: (tab: string) => void;
 }
 
@@ -31,6 +33,7 @@ export function LeagueTournamentViews({
   selectedTournamentId,
   onSelectPlayer,
   onSelectTeam,
+  onSelectTournament,
   onNavigateTab,
 }: LeagueTournamentViewsProps) {
   const tourMatches = useMemo(
@@ -73,6 +76,26 @@ export function LeagueTournamentViews({
     const champion = tournament?.championTeamId
       ? snapshot.teams.find((t) => t.id === tournament.championTeamId)
       : null;
+    const upcomingTournament =
+      snapshot.tournaments.find((t) => t.status === 'UPCOMING') ?? null;
+    const freeAgentCount = snapshot.players.filter((p) => p.rosterStatus === 'FREE_AGENT').length;
+    const upcomingTeams = upcomingTournament
+      ? snapshot.tournamentTeams.filter((tt) => tt.tournamentId === upcomingTournament.id)
+      : [];
+    const upcomingCaptainsAssigned =
+      upcomingTeams.length >= 2 && upcomingTeams.every((tt) => Boolean(tt.captainPlayerId));
+    const upcomingCaptainSummary = upcomingCaptainsAssigned
+      ? upcomingTeams
+          .map((tt) => {
+            const tm = snapshot.teams.find((t) => t.id === tt.teamId)?.shortName ?? tt.teamId;
+            const cap = snapshot.players.find((p) => p.id === tt.captainPlayerId)?.name ?? 'TBD';
+            return `${tm}: ${cap}`;
+          })
+          .join(' • ')
+      : 'TO BE SELECTED';
+    const upcomingAuctionStatus = upcomingTournament
+      ? snapshot.auctions.find((a) => a.tournamentId === upcomingTournament.id)?.status ?? 'PENDING'
+      : 'PENDING';
 
     const latestDone = completedMatches[completedMatches.length - 1] ?? null;
     const latestWinner = latestDone
@@ -118,6 +141,12 @@ export function LeagueTournamentViews({
               {champion && (
                 <StatusPill status="SEASON COMPLETED" tone="gold" />
               )}
+              {tournament?.status === 'LIVE' && (
+                <StatusPill status="LIVE SERIES" tone="success" />
+              )}
+              {tournament?.status === 'UPCOMING' && (
+                <StatusPill status="UPCOMING • NOT STARTED" tone="warning" />
+              )}
               {seriesScore.postponedMatches > 0 && (
                 <StatusPill status={`${seriesScore.postponedMatches} POSTPONED`} tone="warning" />
               )}
@@ -126,7 +155,9 @@ export function LeagueTournamentViews({
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-gold">
               {champion
                 ? `SEASON 1 CHAMPIONS: ${champion.name} (${teamA?.wins ?? 4}–${teamB?.wins ?? 1})`
-                : `${seriesScore.completedMatches} / ${tournament?.totalMatches ?? 7} MATCHES COMPLETED`}
+                : tournament?.status === 'UPCOMING'
+                  ? `STARTS ${formatTournamentDate(tournament.startDate).toUpperCase()} • ${tournament.format.toUpperCase()}`
+                  : `${seriesScore.completedMatches} / ${tournament?.totalMatches ?? 7} MATCHES COMPLETED`}
             </span>
           </div>
 
@@ -184,10 +215,118 @@ export function LeagueTournamentViews({
                         <strong>3×</strong> Match MVP (M1, M3, M4)
                       </div>
                       <div className="pt-1 text-[10px] text-on-surface-muted">
-                        Season 2 Status: Upcoming (All Players Free Agents)
+                        Next: {upcomingTournament ? `${upcomingTournament.season} (${formatTournamentDate(upcomingTournament.startDate)})` : 'Upcoming'} •{' '}
+                        {freeAgentCount} Free Agents
                       </div>
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {upcomingTournament && tournament?.id !== upcomingTournament.id && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+                <div className="space-y-0.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                    UPCOMING NEXT TOURNAMENT • {upcomingTournament.status}
+                  </div>
+                  <div className="font-headline text-lg font-bold uppercase tracking-wide text-on-surface sm:text-xl">
+                    {upcomingTournament.name} — Starts {formatTournamentDate(upcomingTournament.startDate)}
+                  </div>
+                  <div className="font-mono text-[11px] text-on-surface-muted">
+                    {upcomingTournament.format} • Competition: NOT STARTED • Captains: {upcomingCaptainSummary} • Auction:{' '}
+                    {upcomingAuctionStatus === 'COMPLETED'
+                      ? 'COMPLETED (8/8 SOLD)'
+                      : upcomingAuctionStatus === 'LIVE'
+                      ? 'LIVE / UNLOCKED'
+                      : 'NOT STARTED'}{' '}
+                    • Rosters:{' '}
+                    {upcomingAuctionStatus === 'COMPLETED'
+                      ? 'COMPLETE (5/Team)'
+                      : upcomingCaptainsAssigned
+                      ? '2 Captains (4 Open Slots/Team)'
+                      : 'Empty'}
+                  </div>
+                  <div className="font-mono text-[10px] text-on-surface-muted">
+                    Auction time, match schedule, match times, and venue pending official announcement.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onSelectTournament) {
+                      onSelectTournament(upcomingTournament.id);
+                    } else {
+                      onNavigateTab('tournaments');
+                    }
+                  }}
+                  className="rounded-sm border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-500/25"
+                >
+                  View Season 2 Details →
+                </button>
+              </div>
+            )}
+
+            {tournament?.status === 'UPCOMING' && (
+              <div className="mb-4 rounded-sm border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                    OFFICIAL PRE-TOURNAMENT SCHEDULE • NOT STARTED
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-on-surface">
+                    Official Start Date: {formatTournamentDate(tournament.startDate)}
+                  </span>
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-3 lg:grid-cols-6">
+                  <div>
+                    <div className="text-[9px] uppercase text-on-surface-muted">Format</div>
+                    <div className="font-bold text-on-surface">{tournament.format}</div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-on-surface-muted">Competition</div>
+                    <div className="font-bold text-amber-300">NOT STARTED</div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-on-surface-muted">Captains</div>
+                    <div className="font-bold text-on-surface">{upcomingCaptainSummary}</div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-on-surface-muted">Auction</div>
+                    <div
+                      className={
+                        upcomingAuctionStatus === 'COMPLETED' || upcomingAuctionStatus === 'LIVE'
+                          ? 'font-bold text-emerald-300'
+                          : 'font-bold text-amber-300'
+                      }
+                    >
+                      {upcomingAuctionStatus === 'COMPLETED'
+                        ? 'COMPLETED (8/8 SOLD)'
+                        : upcomingAuctionStatus === 'LIVE'
+                        ? 'LIVE / READY'
+                        : 'NOT STARTED'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-on-surface-muted">Player Pool</div>
+                    <div className="font-bold text-emerald-300">
+                      {upcomingAuctionStatus === 'COMPLETED'
+                        ? '8 DRAFTED + 2 CAPTAINS'
+                        : `${freeAgentCount || snapshot.players.length} FREE AGENTS`}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-on-surface-muted">Active Rosters</div>
+                    <div className="font-bold text-on-surface">
+                      {upcomingAuctionStatus === 'COMPLETED'
+                        ? 'FINALIZED (4/4 DRAFTED)'
+                        : upcomingCaptainsAssigned
+                        ? '2 CAPTAINS (0/4 DRAFTED)'
+                        : 'EMPTY (0/4)'}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 font-mono text-[10px] text-on-surface-muted">
+                  Auction time, match times, venue, and fixtures remain pending official announcement. Season 1 champion archives are preserved separately.
                 </div>
               </div>
             )}
@@ -222,7 +361,9 @@ export function LeagueTournamentViews({
                         className="font-mono text-[10px] font-bold uppercase tracking-widest"
                         style={{ color: teamA.team.accentHex }}
                       >
-                        CAPTAIN {teamA.captain?.name ?? 'TBD'}
+                        CAPTAIN{' '}
+                        {teamA.captain?.name ??
+                          (tournament?.status === 'UPCOMING' ? 'TO BE SELECTED' : 'TBD')}
                       </div>
                       <h2 className="truncate font-headline text-2xl font-bold uppercase text-on-surface group-hover:underline">
                         {teamA.team.name}
@@ -273,7 +414,9 @@ export function LeagueTournamentViews({
                         className="font-mono text-[10px] font-bold uppercase tracking-widest"
                         style={{ color: teamB.team.accentHex }}
                       >
-                        CAPTAIN {teamB.captain?.name ?? 'TBD'}
+                        CAPTAIN{' '}
+                        {teamB.captain?.name ??
+                          (tournament?.status === 'UPCOMING' ? 'TO BE SELECTED' : 'TBD')}
                       </div>
                       <h2 className="truncate font-headline text-2xl font-bold uppercase text-on-surface group-hover:underline">
                         {teamB.team.name}
@@ -446,13 +589,15 @@ export function LeagueTournamentViews({
                 className="text-right text-on-surface-muted hover:text-on-surface"
               >
                 <strong className={champion ? 'text-gold' : 'text-amber-300'}>
-                  {champion ? 'Champion:' : 'Next Fixture:'}
+                  {champion ? 'Champion:' : tournament?.status === 'UPCOMING' ? 'Schedule:' : 'Next Fixture:'}
                 </strong>{' '}
                 {champion
                   ? `${champion.name} (4–1 Final)`
                   : nextScheduled
                     ? `M${nextScheduled.matchNumber} (${nextScheduled.status})`
-                    : 'Series Concluded'}
+                    : tournament?.status === 'UPCOMING'
+                      ? `Starts ${formatTournamentDate(tournament.startDate)} • Pending`
+                      : 'Series Concluded'}
               </button>
             </div>
           </div>
@@ -575,8 +720,16 @@ export function LeagueTournamentViews({
         {tourMatches.length === 0 ? (
           <StatusNotice
             variant="empty"
-            title="No Matches Scheduled"
-            description="Fixtures for this tournament season have not been created yet."
+            title={
+              tournament?.status === 'UPCOMING'
+                ? `${tournament.name} — Competition Not Started`
+                : 'No Matches Scheduled'
+            }
+            description={
+              tournament?.status === 'UPCOMING'
+                ? `Official Start Date: ${formatTournamentDate(tournament.startDate)} • Format: ${tournament.format} • Captains: TO BE SELECTED • Auction: NOT STARTED • Active Rosters: EMPTY. Match fixtures, match times, and venue are pending official announcement.`
+                : 'Fixtures for this tournament season have not been created yet.'
+            }
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -946,10 +1099,12 @@ export function LeagueTournamentViews({
               <span className="text-gold">({topMvp?.mvpCount ?? 0})</span>
             </div>
             <div>
-              <span className="text-[10px] uppercase text-on-surface-muted">TOP MARKET VALUE: </span>
+              <span className="text-[10px] uppercase text-on-surface-muted">
+                {selectedTournamentId === 'tour_spl_s2' ? 'TOP S2 OPENING BASE: ' : 'TOP MARKET VALUE: '}
+              </span>
               <strong className="text-on-surface">{topValue?.player.name}</strong>{' '}
               <span className="text-emerald-300">
-                ({formatCroresShort(topValue?.player.currentBasePriceInr)})
+                ({formatCroresShort(topValue?.currentMarketInr)})
               </span>
             </div>
           </div>

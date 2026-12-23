@@ -1,27 +1,36 @@
 import { useMemo } from 'react';
-import { Crown, Gavel, Shield } from 'lucide-react';
+import { Award, Crown, Gavel, Lock, Shield } from 'lucide-react';
 import {
   formatCroresShort,
+  formatTournamentDate,
   getCanonicalTournamentComputed,
 } from '../../engine/leagueAnalytics';
+import { computeFinancialSnapshot } from '../../engine/auctionEngine';
+import { AuctionAnalytics } from '../AuctionAnalytics';
+import type { AuctionState } from '../../types/auction';
 import type { LeagueSnapshot } from '../../types/league';
 import { ResilientImage } from '../ResilientImage';
+import { Season2AuctionLobby } from './Season2AuctionLobby';
 import { SectionHeader, StatusNotice, StatusPill } from '../ui/BroadcastPrimitives';
 
 interface AuctionsAndRostersViewProps {
   snapshot: LeagueSnapshot;
   selectedTournamentId: string;
+  liveAuctionState?: AuctionState | null;
   onSelectPlayer: (playerId: string) => void;
   onSelectTeam?: (teamId: string) => void;
   onOpenInteractiveArena: () => void;
+  onOpenResults?: () => void;
 }
 
 export function AuctionsAndRostersView({
   snapshot,
   selectedTournamentId,
+  liveAuctionState,
   onSelectPlayer,
   onSelectTeam,
   onOpenInteractiveArena,
+  onOpenResults,
 }: AuctionsAndRostersViewProps) {
   const tour = snapshot.tournaments.find((t) => t.id === selectedTournamentId);
   const auctions = snapshot.auctions.filter((a) => a.tournamentId === selectedTournamentId);
@@ -34,25 +43,83 @@ export function AuctionsAndRostersView({
   );
   const { financialSummary, teams: teamAnalytics } = canonical;
 
+  const isAuctionCompleted =
+    tour?.status === 'COMPLETED' ||
+    (auctions.length > 0 && auctions.every((a) => a.status === 'COMPLETED')) ||
+    (lots.length > 0 && lots.every((l) => l.status === 'SOLD'));
+
+  const soldLotsSorted = useMemo(
+    () =>
+      [...lots]
+        .filter((l) => l.status === 'SOLD' && l.purchasePriceInr !== null)
+        .sort((a, b) => (b.purchasePriceInr ?? 0) - (a.purchasePriceInr ?? 0)),
+    [lots]
+  );
+  const highestLot = soldLotsSorted[0] ?? null;
+  const lowestLot = soldLotsSorted[soldLotsSorted.length - 1] ?? null;
+
   return (
     <div className="space-y-5">
       <SectionHeader
         eyebrow={`AUCTION TRANSACTIONS & OFFICIAL ROSTERS • ${tour?.season ?? ''}`}
-        title="DRAFT ROOM & OFFICIAL SQUAD SHEETS"
-        subtitle="Immutable season auction records connected directly to franchise budgets and active squad assignments."
+        title={isAuctionCompleted ? 'OFFICIAL AUCTION RESULTS & SQUADS' : 'DRAFT ROOM & OFFICIAL SQUAD SHEETS'}
+        subtitle={
+          isAuctionCompleted
+            ? 'Finalized read-only auction transactions, team purses, player tiers, and official squad rosters.'
+            : 'Immutable season auction records connected directly to franchise budgets and active squad assignments.'
+        }
         actions={
-          <button
-            type="button"
-            onClick={onOpenInteractiveArena}
-            className="inline-flex items-center gap-2 rounded-sm border border-primary/50 bg-primary px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-on-primary transition-opacity hover:opacity-90"
-          >
-            <Gavel className="h-3.5 w-3.5" /> Open Live Auction Arena &amp; Wheel
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAuctionCompleted && onOpenResults && (
+              <button
+                type="button"
+                onClick={onOpenResults}
+                className="inline-flex items-center gap-2 rounded-sm border border-gold/60 bg-gold-container px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-on-gold-container transition-opacity hover:opacity-90"
+              >
+                <Award className="h-3.5 w-3.5" /> Official Results Page
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenInteractiveArena}
+              className="inline-flex items-center gap-2 rounded-sm border border-primary/50 bg-primary px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-on-primary transition-opacity hover:opacity-90"
+            >
+              <Gavel className="h-3.5 w-3.5" />{' '}
+              {isAuctionCompleted ? 'Inspect Auction Archive' : 'Open Live Auction Arena & Wheel'}
+            </button>
+          </div>
         }
       />
 
       {/* Unified League Purse Summary Bar (Matches Analytics & Profiles identically) */}
-      <div className="broadcast-panel grid grid-cols-2 gap-3 p-4 font-mono text-xs tabular-nums sm:grid-cols-4">
+      {isAuctionCompleted ? (
+        <StatusNotice
+          variant="info"
+          compact
+          title={`${tour?.name ?? 'Tournament'} — AUCTION FINALIZED & LOCKED (READ-ONLY • ${financialSummary.soldCount}/${financialSummary.totalLots || financialSummary.soldCount} SOLD)`}
+          description={`Total Spending: ${formatCroresShort(financialSummary.totalSpentInr)} • Remaining Purse: ${formatCroresShort(financialSummary.remainingPoolInr)} • ${tour?.status === 'UPCOMING' ? `Competition starts ${formatTournamentDate(tour.startDate)} • ` : ''}Finalized transactions are locked against edits.`}
+        />
+      ) : tour?.status === 'UPCOMING' ? (
+        <StatusNotice
+          variant="info"
+          compact
+          title={`${tour.name} — Auction: READY / IN PROGRESS (${formatTournamentDate(tour.startDate)} • ${tour.format})`}
+          description="Official squads and financial summaries update automatically from SQLite as bids and sales complete."
+        />
+      ) : null}
+
+      {!isAuctionCompleted ? (
+        <Season2AuctionLobby
+          snapshot={snapshot}
+          selectedTournamentId={selectedTournamentId}
+          liveAuctionState={liveAuctionState}
+          onSelectPlayerModal={onSelectPlayer}
+          onSelectTeam={onSelectTeam}
+          onOpenInteractiveArena={onOpenInteractiveArena}
+        />
+      ) : (
+        <>
+          <div className="broadcast-panel grid grid-cols-2 gap-3 p-4 font-mono text-xs tabular-nums sm:grid-cols-3 lg:grid-cols-6">
         <div>
           <div className="text-[10px] uppercase text-on-surface-muted">COMBINED POOL</div>
           <div className="mt-0.5 text-lg font-bold text-on-surface">
@@ -73,11 +140,40 @@ export function AuctionsAndRostersView({
         </div>
         <div>
           <div className="text-[10px] uppercase text-on-surface-muted">PLAYERS DRAFTED</div>
-          <div className="mt-0.5 text-lg font-bold text-on-surface">
-            {financialSummary.soldCount} / {financialSummary.totalLots || financialSummary.soldCount} SOLD
+          <div className="mt-0.5 flex items-center gap-1.5 text-lg font-bold text-on-surface">
+            <span>{financialSummary.soldCount} / {financialSummary.totalLots || financialSummary.soldCount}</span>
+            <Lock className="h-3.5 w-3.5 text-gold" />
           </div>
         </div>
+        {highestLot && (
+          <div>
+            <div className="text-[10px] uppercase text-on-surface-muted">HIGHEST PURCHASE</div>
+            <div className="mt-0.5 text-sm font-bold text-gold truncate">
+              {snapshot.players.find((p) => p.id === highestLot.playerId)?.name ?? highestLot.playerId}
+            </div>
+            <div className="font-bold text-on-surface">
+              {formatCroresShort(highestLot.purchasePriceInr ?? 0)}
+            </div>
+          </div>
+        )}
+        {lowestLot && (
+          <div>
+            <div className="text-[10px] uppercase text-on-surface-muted">LOWEST PURCHASE</div>
+            <div className="mt-0.5 text-sm font-bold text-on-surface truncate">
+              {snapshot.players.find((p) => p.id === lowestLot.playerId)?.name ?? lowestLot.playerId}
+            </div>
+            <div className="font-bold text-on-surface-muted">
+              {formatCroresShort(lowestLot.purchasePriceInr ?? 0)}
+            </div>
+          </div>
+        )}
       </div>
+
+      {liveAuctionState &&
+        liveAuctionState.players.length > 0 &&
+        computeFinancialSnapshot(liveAuctionState).combinedSpending === financialSummary.totalSpentInr && (
+          <AuctionAnalytics state={liveAuctionState} />
+        )}
 
       {/* Auto-Generated Team Rosters */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -347,6 +443,8 @@ export function AuctionsAndRostersView({
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

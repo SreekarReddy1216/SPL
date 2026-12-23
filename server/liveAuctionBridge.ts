@@ -27,10 +27,12 @@ import {
 import type {
   ActionResult,
   AuctionState,
+  AuctionTierLabel,
   GlobalBidIncrement,
   Player,
   TeamId,
 } from '../src/types/auction';
+import { getSeason2TierMeta } from '../src/engine/season2Economy';
 import { withTransaction } from './db';
 
 export type LiveAuctionActionPayload =
@@ -82,10 +84,25 @@ function makeId(prefix: string): string {
 function tierFromLabelOrPrice(
   tierLabel: string,
   basePrice: number
-): { tier: 1 | 2 | 3; label: 'ELITE' | 'PRO' | 'UNDERGODS' } {
-  if (tierLabel === 'ELITE' || basePrice >= 200_000_000) return { tier: 1, label: 'ELITE' };
-  if (tierLabel === 'PRO' || basePrice >= 100_000_000) return { tier: 2, label: 'PRO' };
-  return { tier: 3, label: 'UNDERGODS' };
+): { tier: 1 | 2 | 3; label: AuctionTierLabel } {
+  const upper = String(tierLabel || '').toUpperCase();
+  if (
+    upper === 'ELITE' ||
+    upper === 'DIAMOND' ||
+    upper === 'PLATINUM' ||
+    upper === 'GOLD' ||
+    upper === 'BRONZE' ||
+    upper === 'PRO' ||
+    upper === 'UNDERGODS'
+  ) {
+    const meta = getSeason2TierMeta(upper);
+    return { tier: meta.numericRank, label: upper as AuctionTierLabel };
+  }
+  if (basePrice >= 155_000_000) return { tier: 1, label: 'ELITE' };
+  if (basePrice >= 115_000_000) return { tier: 1, label: 'DIAMOND' };
+  if (basePrice >= 85_000_000) return { tier: 2, label: 'PLATINUM' };
+  if (basePrice >= 65_000_000) return { tier: 2, label: 'GOLD' };
+  return { tier: 3, label: 'BRONZE' };
 }
 
 function buildLiveAuctionStateFromDb(
@@ -255,7 +272,7 @@ function buildLiveAuctionStateFromDb(
       alpha: {
         id: 'alpha',
         name: teamA.name,
-        captain: capA?.name ?? 'TBD',
+        captain: capA?.name ?? 'TO BE SELECTED',
         captainAvatar: capA?.avatar ?? '',
         logo: teamA.logo ?? undefined,
         startingPurse: ttA.budget_inr,
@@ -266,7 +283,7 @@ function buildLiveAuctionStateFromDb(
       bravo: {
         id: 'bravo',
         name: teamB.name,
-        captain: capB?.name ?? 'TBD',
+        captain: capB?.name ?? 'TO BE SELECTED',
         captainAvatar: capB?.avatar ?? '',
         logo: teamB.logo ?? undefined,
         startingPurse: ttB.budget_inr,
@@ -294,7 +311,7 @@ function buildLiveAuctionStateFromDb(
   };
 }
 
-export function getOrInitLiveAuctionSession(
+function ensureLiveAuctionSessionInTx(
   db: DatabaseSync,
   tournamentId: string
 ): LiveAuctionSessionDTO {
@@ -318,35 +335,46 @@ export function getOrInitLiveAuctionSession(
     };
   }
 
-  return withTransaction(db, () => {
-    const built = buildLiveAuctionStateFromDb(db, tournamentId);
-    const now = new Date().toISOString();
-    const emptyHist: StoredHistory = { past: [], future: [] };
-    db.prepare(
-      `INSERT INTO live_auction_sessions (tournament_id, auction_id, team_alpha_id, team_bravo_id, auction_state_json, history_json, version, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
-    ).run(
-      tournamentId,
-      built.auctionId,
-      built.teamAlphaId,
-      built.teamBravoId,
-      JSON.stringify(built.state),
-      JSON.stringify(emptyHist),
-      now
-    );
+  const built = buildLiveAuctionStateFromDb(db, tournamentId);
+  const now = new Date().toISOString();
+  const emptyHist: StoredHistory = { past: [], future: [] };
+  db.prepare(
+    `INSERT INTO live_auction_sessions (tournament_id, auction_id, team_alpha_id, team_bravo_id, auction_state_json, history_json, version, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
+  ).run(
+    tournamentId,
+    built.auctionId,
+    built.teamAlphaId,
+    built.teamBravoId,
+    JSON.stringify(built.state),
+    JSON.stringify(emptyHist),
+    now
+  );
 
-    return {
-      tournamentId,
-      auctionId: built.auctionId,
-      teamAlphaId: built.teamAlphaId,
-      teamBravoId: built.teamBravoId,
-      version: 1,
-      canUndo: false,
-      canRedo: false,
-      state: built.state,
-      updatedAt: now,
-    };
-  });
+  return {
+    tournamentId,
+    auctionId: built.auctionId,
+    teamAlphaId: built.teamAlphaId,
+    teamBravoId: built.teamBravoId,
+    version: 1,
+    canUndo: false,
+    canRedo: false,
+    state: built.state,
+    updatedAt: now,
+  };
+}
+
+export function getOrInitLiveAuctionSession(
+  db: DatabaseSync,
+  tournamentId: string
+): LiveAuctionSessionDTO {
+  const existing = db
+    .prepare(`SELECT * FROM live_auction_sessions WHERE tournament_id = ?`)
+    .get(tournamentId) as any;
+  if (existing) {
+    return ensureLiveAuctionSessionInTx(db, tournamentId);
+  }
+  return withTransaction(db, () => ensureLiveAuctionSessionInTx(db, tournamentId));
 }
 
 /**
@@ -539,8 +567,42 @@ export function executeLiveAuctionAction(
   let auditSummary: string | undefined;
 
   const session = withTransaction(db, () => {
-    // Ensure session row exists
-    const current = getOrInitLiveAuctionSession(db, tournamentId);
+    // Block active spin/bidding/purchase transitions until both teams have official captains & positive purses configured
+    const GATED_ACTIONS = new Set<LiveAuctionActionPayload['type']>([
+      'START_SPIN',
+      'COMPLETE_SPIN',
+      'ENTER_AUCTION',
+      'QUICK_DRAW',
+      'PLACE_BID',
+      'FINALIZE_SALE',
+      'FORCE_BUY_COIN_FLIP',
+      'AUTO_COMPLETE_SQUAD',
+      'SKIP_PLAYER',
+    ]);
+    if (GATED_ACTIONS.has(payload.type)) {
+      const tts = db
+        .prepare(`SELECT team_id, captain_player_id, budget_inr FROM tournament_teams WHERE tournament_id = ?`)
+        .all(tournamentId) as Array<{ team_id: string; captain_player_id: string | null; budget_inr: number }>;
+      if (tts.length < 2 || tts.some((t) => !t.captain_player_id || t.budget_inr <= 0)) {
+        throw new Error(
+          'Auction is inactive until official captains and team purses are configured for both teams.'
+        );
+      }
+    }
+
+    // Ensure session row exists safely inside this outer transaction
+    const current = ensureLiveAuctionSessionInTx(db, tournamentId);
+    const aucStatusRow = db
+      .prepare(`SELECT status FROM auctions WHERE id = ?`)
+      .get(current.auctionId) as { status: string } | undefined;
+    if (
+      (current.state.status === 'COMPLETED' || aucStatusRow?.status === 'COMPLETED') &&
+      payload.type !== 'DISMISS_AUTO_BATCH'
+    ) {
+      throw new Error(
+        'Completed auction is finalized and read-only. Finalized transactions cannot be modified or reset.'
+      );
+    }
 
     if (
       payload.expectedVersion !== undefined &&

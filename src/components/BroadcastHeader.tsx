@@ -74,13 +74,19 @@ export function BroadcastHeader({
   const isArenaContext = ARENA_ROUTES.includes(currentRoute);
   const totalPlayers = state.players.length;
   const soldCount = state.players.filter((p) => p.status === 'SOLD').length;
+  const isFinalized = state.status === 'COMPLETED';
   const isLive =
+    !isFinalized &&
     !state.isPaused &&
     (state.status === 'ACTIVE_BIDDING' ||
       state.status === 'PLAYER_REVEAL' ||
       state.status === 'SPINNING');
 
-  const statusLabel = state.isPaused ? 'PAUSED' : state.status.replace(/_/g, ' ');
+  const statusLabel = isFinalized
+    ? 'FINALIZED • READ-ONLY'
+    : state.isPaused
+      ? 'PAUSED'
+      : state.status.replace(/_/g, ' ');
   const monogram = getMonogram(state.tournamentTitle);
   const muted = state.soundSettings.muted || state.soundMuted;
 
@@ -172,8 +178,8 @@ export function BroadcastHeader({
               <button
                 type="button"
                 onClick={onUndo}
-                disabled={!canUndo}
-                title="Undo last action (Ctrl+Z)"
+                disabled={!canUndo || isFinalized}
+                title={isFinalized ? 'Completed auction is finalized and read-only' : 'Undo last action (Ctrl+Z)'}
                 aria-label="Undo last action"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-outline-strong bg-surface-card text-on-surface transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-35"
               >
@@ -183,8 +189,8 @@ export function BroadcastHeader({
               <button
                 type="button"
                 onClick={onRedo}
-                disabled={!canRedo}
-                title="Redo last undone action (Ctrl+Y)"
+                disabled={!canRedo || isFinalized}
+                title={isFinalized ? 'Completed auction is finalized and read-only' : 'Redo last undone action (Ctrl+Y)'}
                 aria-label="Redo last undone action"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-outline-strong bg-surface-card text-on-surface transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-35"
               >
@@ -194,9 +200,10 @@ export function BroadcastHeader({
               <button
                 type="button"
                 onClick={onOpenReset}
-                title="Reset Auction (requires confirmation)"
+                disabled={isFinalized}
+                title={isFinalized ? 'Completed auction is finalized and read-only' : 'Reset Auction (requires confirmation)'}
                 aria-label="Reset auction"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-outline-strong bg-surface-card text-on-surface-muted transition-colors hover:border-error hover:text-on-surface"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-outline-strong bg-surface-card text-on-surface-muted transition-colors hover:border-error hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -204,15 +211,15 @@ export function BroadcastHeader({
           ) : (
             <button
               type="button"
-              onClick={() => onNavigate('arena')}
+              onClick={() => onNavigate(isFinalized ? 'results' : 'arena')}
               className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-sm border border-outline-strong bg-surface-card px-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-on-surface transition-colors hover:border-primary"
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isLive ? 'bg-error animate-pulse' : 'bg-emerald-400'
+                  isLive ? 'bg-error animate-pulse' : isFinalized ? 'bg-gold' : 'bg-emerald-400'
                 }`}
               />
-              <span>Live Arena</span>
+              <span>{isFinalized ? 'Auction Results' : 'Live Arena'}</span>
             </button>
           )}
 

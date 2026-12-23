@@ -212,7 +212,7 @@ export function TeamRosters({ state, onNavigate, onReleasePlayer }: TeamRostersP
                             {p.soldPrice ? formatINR(p.soldPrice) : '—'}
                           </span>
                         </div>
-                        {state.adminEditUnlocked && (
+                        {state.adminEditUnlocked && state.status !== 'COMPLETED' && (
                           <button
                             type="button"
                             onClick={() => onReleasePlayer(p.id)}
@@ -260,16 +260,23 @@ export function TeamRosters({ state, onNavigate, onReleasePlayer }: TeamRostersP
             Side-by-side franchise rosters with captain cards, player portraits, spending breakdown, and remaining purse.
           </p>
         </div>
-        <div className="flex items-center gap-gutter-sm">
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          {state.status === 'COMPLETED' && (
+            <span className="rounded-sm border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              FINALIZED • READ-ONLY
+            </span>
+          )}
           <motion.button
             type="button"
             whileHover={{ y: -1, scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            onClick={() => onNavigate('arena')}
+            onClick={() => onNavigate(state.status === 'COMPLETED' ? 'results' : 'arena')}
             className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm bg-primary text-on-primary rounded-sm font-label text-label-sm uppercase tracking-wider hover:bg-primary-container hover:text-on-primary-container whitespace-nowrap shrink-0 transition-colors duration-state-change"
           >
-            <span className="material-symbols-outlined text-body-lg">gavel</span>
-            <span>Live Arena</span>
+            <span className="material-symbols-outlined text-body-lg">
+              {state.status === 'COMPLETED' ? 'emoji_events' : 'gavel'}
+            </span>
+            <span>{state.status === 'COMPLETED' ? 'Auction Results' : 'Live Arena'}</span>
           </motion.button>
         </div>
       </div>

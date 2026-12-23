@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { formatINR, getTierFullLabel } from '../config/tournamentConfig';
+import { formatINR } from '../config/tournamentConfig';
 import { isOneTeamFull } from '../engine/auctionEngine';
+import type { AuctionPlayerProfile } from '../engine/auctionProfileEngine';
+import { getSeason2TierMeta } from '../engine/season2Economy';
 import { PlayerIntroReveal } from '../components/PlayerIntroReveal';
 import { ResilientImage } from '../components/ResilientImage';
 import { playWheelTick } from '../utils/sound';
@@ -9,6 +11,7 @@ import type { ActionResult, AuctionState, ScreenRoute } from '../types/auction';
 
 interface RandomSelectionProps {
   state: AuctionState;
+  lobbyProfiles?: AuctionPlayerProfile[];
   onNavigate: (route: ScreenRoute) => void;
   onStartSpin: () => ActionResult;
   onCompleteSpin: (playerId: string) => ActionResult;
@@ -19,6 +22,7 @@ interface RandomSelectionProps {
 
 export function RandomSelection({
   state,
+  lobbyProfiles,
   onNavigate,
   onStartSpin,
   onCompleteSpin,
@@ -440,14 +444,10 @@ export function RandomSelection({
                   <div className="flex flex-col gap-gutter-xs min-w-0">
                     <span
                       className={`inline-flex self-start items-center px-gutter-sm py-gutter-xs rounded-sm border font-label text-label-sm uppercase ${
-                        activePlayer.tier === 1
-                          ? 'bg-gold-container text-on-gold-container border-gold'
-                          : activePlayer.tier === 2
-                            ? 'bg-silver-container text-on-silver-container border-silver'
-                            : 'bg-bronze-container text-on-bronze-container border-bronze'
+                        getSeason2TierMeta(activePlayer.tierLabel).badgeClasses
                       }`}
                     >
-                      {getTierFullLabel(activePlayer.tier)}
+                      {getSeason2TierMeta(activePlayer.tierLabel).displayLabel}
                     </span>
                     <h2 className="font-headline text-display-lg uppercase text-on-surface leading-none truncate">
                       {activePlayer.name.toUpperCase()}
@@ -526,10 +526,13 @@ export function RandomSelection({
       <PlayerIntroReveal
         open={Boolean(activePlayer && state.status === 'PLAYER_REVEAL' && !spotlightDismissed)}
         player={activePlayer}
+        profile={activePlayer ? lobbyProfiles?.find((p) => p.player.id === activePlayer.id) ?? null : null}
         playerRank={activePlayerRank}
         totalPlayers={totalPlayers}
         remainingPoolCount={available.length}
+        auctionStatusLabel={state.isPaused ? 'PAUSED' : 'PLAYER REVEALED'}
         soundSettings={state.soundSettings}
+        primaryButtonLabel="START BIDDING"
         onEnterAuction={handleProceedToArena}
         onDismiss={() => setSpotlightDismissed(true)}
       />

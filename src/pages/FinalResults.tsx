@@ -217,9 +217,16 @@ export function FinalResults({ state, onNotify }: FinalResultsProps) {
         {state.status === 'COMPLETED' && <CelebrationBurst accentColor="#E5B84B" count={16} />}
 
         <div className="relative z-10">
-          <span className="px-gutter-sm py-gutter-xs bg-gold-container text-on-gold-container border border-gold rounded-sm font-label text-label-sm uppercase tracking-wider inline-block mb-gutter-xs">
-            Tournament Draft Summary
-          </span>
+          <div className="flex flex-wrap items-center gap-2 mb-gutter-xs">
+            <span className="px-gutter-sm py-gutter-xs bg-gold-container text-on-gold-container border border-gold rounded-sm font-label text-label-sm uppercase tracking-wider inline-block">
+              Tournament Draft Summary
+            </span>
+            {state.status === 'COMPLETED' && (
+              <span className="px-gutter-sm py-gutter-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/50 rounded-sm font-mono text-[10px] font-bold uppercase tracking-wider inline-block">
+                FINALIZED • READ-ONLY RECORD
+              </span>
+            )}
+          </div>
           <h1 className="font-headline text-display-xl-mobile md:text-display-xl uppercase text-on-surface leading-none">
             FINAL SQUADS &amp; RESULTS
           </h1>

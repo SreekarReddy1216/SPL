@@ -635,6 +635,27 @@ export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Exp
             `UPDATE tournament_teams SET captain_player_id = ?, budget_inr = ? WHERE id = ?`
           ).run(playerId, nextBudget, tt.id);
 
+          // If this tournament has a pending/live auction, remove newly designated captain from AVAILABLE lots
+          // and restore previous unstarted captain back to AVAILABLE free-agent draft pool cleanly
+          const pendingAuc = db
+            .prepare(`SELECT id FROM auctions WHERE tournament_id = ? AND status IN ('PENDING', 'LIVE') ORDER BY created_at DESC LIMIT 1`)
+            .get(id) as { id: string } | undefined;
+          if (pendingAuc) {
+            if (tt.captain_player_id && tt.captain_player_id !== playerId) {
+              const prevCap = db.prepare(`SELECT current_base_price_inr FROM players WHERE id = ?`).get(tt.captain_player_id) as { current_base_price_inr: number } | undefined;
+              if (prevCap) {
+                db.prepare(
+                  `INSERT INTO auction_lots (id, auction_id, tournament_id, player_id, base_price_inr, status, winning_team_id, purchased_by_captain_id, purchase_price_inr, method, notes, updated_at)
+                   VALUES (?, ?, ?, ?, ?, 'AVAILABLE', NULL, NULL, NULL, NULL, 'Restored from previous captaincy slot', ?)
+                   ON CONFLICT(auction_id, player_id) DO NOTHING`
+                ).run(makeId('lot'), pendingAuc.id, id, tt.captain_player_id, prevCap.current_base_price_inr, now);
+              }
+            }
+            db.prepare(
+              `DELETE FROM auction_lots WHERE auction_id = ? AND player_id = ? AND status = 'AVAILABLE'`
+            ).run(pendingAuc.id, playerId);
+          }
+
           // Remove previous CAPTAIN roster row for this team in THIS tournament only
           db.prepare(
             `DELETE FROM tournament_rosters WHERE tournament_id = ? AND tournament_team_id = ? AND role = 'CAPTAIN'`
@@ -651,9 +672,37 @@ export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Exp
           ).run(makeId('ros'), id, tt.id, teamId, playerId, player.current_base_price_inr, now);
 
           db.prepare(
-            `INSERT INTO captain_history (id, tournament_id, team_id, player_id, assigned_at, notes)
-             VALUES (?, ?, ?, ?, ?, ?)`
+            `INSERT INTO captain_history (id, tournament_id, team_id, player_id, assigned_at, notes, status, released_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', NULL)`
           ).run(makeId('ch'), id, teamId, playerId, now, reason);
+
+          const tourRow = db.prepare(`SELECT status FROM tournaments WHERE id = ?`).get(id) as
+            | { status: string }
+            | undefined;
+          if (tourRow && tourRow.status !== 'COMPLETED') {
+            if (tt.captain_player_id && tt.captain_player_id !== playerId) {
+              db.prepare(
+                `UPDATE players SET active_team_id = NULL, roster_status = 'FREE_AGENT', is_active_captain = 0, updated_at = ? WHERE id = ?`
+              ).run(now, tt.captain_player_id);
+              db.prepare(
+                `UPDATE captain_history SET status = 'HISTORICAL', released_at = COALESCE(released_at, ?)
+                 WHERE tournament_id = ? AND team_id = ? AND player_id = ?`
+              ).run(now, id, teamId, tt.captain_player_id);
+            }
+            db.prepare(
+              `UPDATE players SET active_team_id = ?, roster_status = 'CAPTAIN', is_active_captain = 1, updated_at = ? WHERE id = ?`
+            ).run(teamId, now, playerId);
+
+            // Unlock auction automatically once both teams have official captains
+            const allTts = db
+              .prepare(`SELECT captain_player_id FROM tournament_teams WHERE tournament_id = ?`)
+              .all(id) as Array<{ captain_player_id: string | null }>;
+            if (allTts.length >= 2 && allTts.every((t) => Boolean(t.captain_player_id))) {
+              db.prepare(
+                `UPDATE auctions SET status = 'LIVE' WHERE tournament_id = ? AND status = 'PENDING'`
+              ).run(id);
+            }
+          }
 
           writeAudit(
             db,
@@ -877,6 +926,12 @@ export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Exp
       res.status(404).json({ error: 'Auction session not found.' });
       return;
     }
+    if (auction.status === 'COMPLETED') {
+      res.status(400).json({
+        error: 'Completed auction is finalized and read-only. New lots cannot be added.',
+      });
+      return;
+    }
     const player = db.prepare(`SELECT * FROM players WHERE id = ?`).get(playerId) as any;
     if (!player) {
       res.status(404).json({ error: 'Player not found.' });
@@ -925,6 +980,15 @@ export function createApp(db: DatabaseSync, options: CreateAppOptions = {}): Exp
             .prepare(`SELECT * FROM auction_lots WHERE id = ? AND auction_id = ?`)
             .get(lotId, auctionId) as any;
           if (!lot) throw new Error('Auction lot not found.');
+
+          const parentAuction = db
+            .prepare(`SELECT status FROM auctions WHERE id = ?`)
+            .get(auctionId) as { status: string } | undefined;
+          if (parentAuction?.status === 'COMPLETED') {
+            throw new Error(
+              'Completed auction is finalized and read-only. Finalized transactions cannot be modified.'
+            );
+          }
 
           const tournament = db
             .prepare(`SELECT * FROM tournaments WHERE id = ?`)

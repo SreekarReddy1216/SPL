@@ -1,4 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
+import {
+  SEASON_2_FORMULA_VERSION,
+  SEASON_2_MAX_DRAFTED_PER_TEAM,
+  SEASON_2_PURSE_PER_TEAM_INR,
+  computeSeason2EconomyConversion,
+} from '../src/engine/season2Economy';
 import { computeNormalizedMatchRatings } from './valuationEngine';
 import { syncAutoPublishedValuations } from './autoValuationSync';
 
@@ -74,8 +80,14 @@ export function deduplicateScreenshotRows<T extends ImportedScreenshotPlayerRow>
  * BGMI condensed-font scoreboard OCR transcriptions. Never guesses across unrelated players.
  */
 export const VERIFIED_SEASON1_IGN_ALIASES: Record<string, string> = {
-  ogxvansh: 'player_vansh', // Legacy Season 1 spelling for Vansh ('OG VANSH')
+  ogxvansh: 'player_vansh', // Legacy Season 1 spelling / Season 2 IGN for Vansh ('OGxVanSH')
+  'og vansh': 'player_vansh', // Legacy Season 1 spelling for Vansh
   taxunbid: 'player_arpit', // BGMI scoreboard font OCR variant of Arpit's 'TAxUNB10'
+  taxunb10: 'player_arpit',
+  'shadryx playz': 'player_sreekar', // Season 1 IGN for Sreekar (Season 2: 'TAxDusTieFTR')
+  taxdustieftr: 'player_sreekar',
+  'daddy prashu': 'player_prashanth', // Season 1 IGN for Prashanth (Season 2: 'TAxKanna3351t')
+  taxkanna3351t: 'player_prashanth',
 };
 
 export function normalizeIgnKey(ign: string): string {
@@ -982,7 +994,7 @@ export function closeSeasonOneAndPrepareSeasonTwo(
     )
     .run(now);
 
-  // 4. Create Season 2 (`tour_spl_s2`) idempotently — UPCOMING, NOT STARTED, empty rosters, TBD captains, pending schedule
+  // 4. Create or update Season 2 (`tour_spl_s2`) idempotently — UPCOMING, 16 Jan 2027, Best of 7, NOT STARTED, empty rosters, TBD captains
   const s2Id = 'tour_spl_s2';
   const existingS2 = db.prepare(`SELECT id FROM tournaments WHERE id = ?`).get(s2Id);
   if (!existingS2) {
@@ -994,12 +1006,33 @@ export function closeSeasonOneAndPrepareSeasonTwo(
       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'UPCOMING', 1, 4, 7, 1000000000, 4, NULL, NULL, '2026-12-16T00:00:00.000Z')`
     ).run(
       s2Id,
-      'SheraaAss Premier League — Season 2',
+      'SheraaAss Premier League – Season 2',
       'Season 2',
       'BGMI',
-      'Best of 7 • Schedule Pending',
-      'TBD',
+      'Best of 7',
+      '2027-01-16',
       'TBD'
+    );
+  } else {
+    db.prepare(
+      `UPDATE tournaments
+       SET name = ?,
+           format = ?,
+           start_date = ?,
+           end_date = ?,
+           status = 'UPCOMING',
+           published = 1,
+           wins_to_championship = 4,
+           total_matches = 7,
+           champion_team_id = NULL,
+           overall_mvp_player_id = NULL
+       WHERE id = ? AND status IN ('UPCOMING')`
+    ).run(
+      'SheraaAss Premier League – Season 2',
+      'Best of 7',
+      '2027-01-16',
+      'TBD',
+      s2Id
     );
   }
 
@@ -1076,6 +1109,21 @@ export function closeSeasonOneAndPrepareSeasonTwo(
     now
   );
 
+  // If Season 2 Square-Root Compression Economy v1 has already been initialized, re-synchronize Season 2 idempotently
+  const hasSqrtConversions = db
+    .prepare(
+      `SELECT COUNT(*) AS cnt FROM auction_opening_conversions
+       WHERE tournament_id = 'tour_spl_s2' AND formula_version = ?`
+    )
+    .get(SEASON_2_FORMULA_VERSION) as { cnt?: number } | undefined;
+  if ((hasSqrtConversions?.cnt ?? 0) > 0) {
+    applySeason2EconomyOverhaul(db, {
+      actorUserId,
+      actorName,
+      now,
+    });
+  }
+
   return {
     applied: true,
     valuationsUpdated: valSync.updatedCount,
@@ -1084,5 +1132,951 @@ export function closeSeasonOneAndPrepareSeasonTwo(
     season2Id: s2Id,
     season2AuctionId: aucS2Id,
     season2LotCount: allPlayers.length,
+  };
+}
+
+export interface Season2EconomyOverhaulSummary {
+  applied: boolean;
+  alreadyConverted: boolean;
+  formulaVersion: string;
+  medianMarketPriceInr: number;
+  teamPurseInr: number;
+  totalPurseInr: number;
+  releasedPlayerCount: number;
+  convertedLotsCount: number;
+}
+
+/**
+ * Authoritative Season 2 Economy Overhaul (Migration v17):
+ * - Preserves 100% of Season 1 original bases, winning bids, final market values, rosters & captains.
+ * - Reads Season 1 final market values from immutable `tour_spl_s1` APPROVED valuations
+ *   (or `players.season1_final_market_inr`), computes M = median(P_old), and applies
+ *   P_new = sqrt(P_old * M) rounded to nearest ₹1 Lakh (₹0.01 Cr).
+ * - Assigns descriptive 5-tier classification (ELITE, DIAMOND, PLATINUM, GOLD, BRONZE)
+ *   using nearest-band rule without altering calculated opening prices.
+ * - Configures Season 2 purse at ₹70 Cr/team (₹140 Cr combined), 4 drafted slots/team, captain separate.
+ * - Stores formula version & inputs in `auction_opening_conversions`; completely idempotent.
+ */
+export function applySeason2EconomyOverhaul(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+  }
+): Season2EconomyOverhaulSummary {
+  const now = options?.now ?? new Date().toISOString();
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 2 Economy Overhaul (v17)';
+  const s2Id = 'tour_spl_s2';
+  const aucS2Id = 'auc_spl_s2';
+
+  const playersRows = db
+    .prepare(`SELECT id, name, current_base_price_inr, season1_final_market_inr FROM players ORDER BY name ASC`)
+    .all() as Array<{
+      id: string;
+      name: string;
+      current_base_price_inr: number;
+      season1_final_market_inr: number | null;
+    }>;
+
+  if (playersRows.length === 0) {
+    return {
+      applied: false,
+      alreadyConverted: false,
+      formulaVersion: SEASON_2_FORMULA_VERSION,
+      medianMarketPriceInr: 0,
+      teamPurseInr: SEASON_2_PURSE_PER_TEAM_INR,
+      totalPurseInr: SEASON_2_PURSE_PER_TEAM_INR * 2,
+      releasedPlayerCount: 0,
+      convertedLotsCount: 0,
+    };
+  }
+
+  // Ensure Season 1 Final Market Price is preserved verbatim on each player
+  const s1ValQuery = db.prepare(
+    `SELECT COALESCE(final_base_price_inr, suggested_base_price_inr) AS s1_market
+     FROM player_valuation_history
+     WHERE tournament_id = 'tour_spl_s1' AND player_id = ? AND status = 'APPROVED'
+     ORDER BY created_at DESC LIMIT 1`
+  );
+
+  const inputs = playersRows.map((p) => {
+    const valRow = s1ValQuery.get(p.id) as { s1_market: number } | undefined;
+    const s1FinalMarketInr =
+      p.season1_final_market_inr && p.season1_final_market_inr > 0
+        ? p.season1_final_market_inr
+        : valRow?.s1_market && valRow.s1_market > 0
+          ? valRow.s1_market
+          : p.current_base_price_inr;
+    return {
+      playerId: p.id,
+      playerName: p.name,
+      s1FinalMarketInr,
+    };
+  });
+
+  // Check if conversion already stored idempotently for all players
+  const existingConv = db
+    .prepare(
+      `SELECT * FROM auction_opening_conversions
+       WHERE tournament_id = ? AND formula_version = ?`
+    )
+    .all(s2Id, SEASON_2_FORMULA_VERSION) as Array<{
+      id: string;
+      player_id: string;
+      source_market_price_inr: number;
+      median_market_price_inr: number;
+      unrounded_compressed_inr: number;
+      compressed_opening_inr: number;
+      assigned_tier: string;
+    }>;
+
+  const existingByPlayer = new Map(existingConv.map((c) => [c.player_id, c]));
+  const alreadyConverted =
+    existingConv.length >= inputs.length &&
+    inputs.every((i) => existingByPlayer.has(i.playerId));
+
+  const computed = computeSeason2EconomyConversion(inputs);
+  const medianInr = alreadyConverted
+    ? existingConv[0]!.median_market_price_inr
+    : computed.medianMarketPriceInr;
+
+  const insConv = db.prepare(
+    `INSERT OR IGNORE INTO auction_opening_conversions (
+       id, tournament_id, player_id, formula_version,
+       source_market_price_inr, median_market_price_inr, unrounded_compressed_inr,
+       compressed_opening_inr, assigned_tier, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  const updPlayer = db.prepare(
+    `UPDATE players
+     SET season1_final_market_inr = ?,
+         current_base_price_inr = ?,
+         tier_label = ?,
+         active_team_id = NULL,
+         roster_status = 'FREE_AGENT',
+         is_active_captain = 0,
+         updated_at = ?
+     WHERE id = ?`
+  );
+
+  // Ensure Season 2 tournament and teams exist with official ₹70 Cr / team purse (₹140 Cr total)
+  db.prepare(
+    `INSERT OR IGNORE INTO tournaments (
+      id, name, season, game, format, start_date, end_date, status, published,
+      wins_to_championship, total_matches, default_purse_inr, max_drafted_per_team,
+      champion_team_id, overall_mvp_player_id, created_at
+    ) VALUES (?, 'SheraaAss Premier League – Season 2', 'Season 2', 'BGMI', 'Best of 7', '2027-01-16', 'TBD', 'UPCOMING', 1, 4, 7, ?, ?, NULL, NULL, '2026-12-16T00:00:00.000Z')`
+  ).run(s2Id, SEASON_2_PURSE_PER_TEAM_INR, SEASON_2_MAX_DRAFTED_PER_TEAM);
+
+  db.prepare(
+    `UPDATE tournaments
+     SET default_purse_inr = ?,
+         max_drafted_per_team = ?
+     WHERE id = ? AND status = 'UPCOMING'`
+  ).run(SEASON_2_PURSE_PER_TEAM_INR, SEASON_2_MAX_DRAFTED_PER_TEAM, s2Id);
+
+  const ensureTeamS2 = db.prepare(
+    `INSERT OR IGNORE INTO tournament_teams (id, tournament_id, team_id, captain_player_id, budget_inr, spent_inr)
+     VALUES (?, ?, ?, NULL, ?, 0)`
+  );
+  ensureTeamS2.run('tt_s2_ace', s2Id, 'ace', SEASON_2_PURSE_PER_TEAM_INR);
+  ensureTeamS2.run('tt_s2_intrepid', s2Id, 'intrepid', SEASON_2_PURSE_PER_TEAM_INR);
+
+  db.prepare(
+    `UPDATE tournament_teams
+     SET budget_inr = ?
+     WHERE tournament_id = ? AND spent_inr = 0`
+  ).run(SEASON_2_PURSE_PER_TEAM_INR, s2Id);
+
+  db.prepare(
+    `INSERT OR IGNORE INTO auctions (id, tournament_id, name, status, created_at, completed_at)
+     VALUES (?, ?, 'Season 2 Player Auction (Not Started)', 'PENDING', '2026-12-16T00:00:00.000Z', NULL)`
+  ).run(aucS2Id, s2Id);
+
+  const upsertS2Lot = db.prepare(
+    `INSERT INTO auction_lots (
+       id, auction_id, tournament_id, player_id, base_price_inr, status,
+       winning_team_id, purchased_by_captain_id, purchase_price_inr, method, notes, updated_at
+     ) VALUES (?, ?, ?, ?, ?, 'AVAILABLE', NULL, NULL, NULL, NULL, ?, ?)
+     ON CONFLICT(auction_id, player_id) DO UPDATE SET
+       base_price_inr = excluded.base_price_inr,
+       notes = excluded.notes,
+       updated_at = excluded.updated_at
+     WHERE status = 'AVAILABLE'`
+  );
+
+  // Check if Season 2 auction is still unstarted before touching current player prices / lots
+  const s2AucRow = db
+    .prepare(`SELECT status FROM auctions WHERE id = ?`)
+    .get(aucS2Id) as { status: string } | undefined;
+  const s2MatchesCount = (
+    db
+      .prepare(`SELECT COUNT(*) AS cnt FROM matches WHERE tournament_id = ?`)
+      .get(s2Id) as { cnt: number }
+  ).cnt;
+  const s2Unstarted = (!s2AucRow || s2AucRow.status === 'PENDING') && s2MatchesCount === 0;
+
+  let convertedLotsCount = 0;
+  for (const conv of computed.conversions) {
+    const stored = existingByPlayer.get(conv.playerId);
+    const s1Market = stored ? stored.source_market_price_inr : conv.s1FinalMarketInr;
+    const s2Opening = stored ? stored.compressed_opening_inr : conv.compressedOpeningInr;
+    const s2Tier = stored ? stored.assigned_tier : conv.assignedTier;
+
+    if (!stored) {
+      insConv.run(
+        `conv_s2_${conv.playerId}`,
+        s2Id,
+        conv.playerId,
+        SEASON_2_FORMULA_VERSION,
+        conv.s1FinalMarketInr,
+        conv.medianMarketPriceInr,
+        conv.unroundedCompressedInr,
+        conv.compressedOpeningInr,
+        conv.assignedTier,
+        now
+      );
+    }
+
+    if (s2Unstarted) {
+      updPlayer.run(s1Market, s2Opening, s2Tier, now, conv.playerId);
+      upsertS2Lot.run(
+        `lot_s2_${conv.playerId}`,
+        aucS2Id,
+        s2Id,
+        conv.playerId,
+        s2Opening,
+        `Season 2 opening base (${SEASON_2_FORMULA_VERSION}): sqrt(${(s1Market / 1e7).toFixed(2)} Cr × ${(medianInr / 1e7).toFixed(3)} Cr) = ${(s2Opening / 1e7).toFixed(2)} Cr [${s2Tier}]`,
+        now
+      );
+      convertedLotsCount++;
+    } else {
+      db.prepare(`UPDATE players SET season1_final_market_inr = ? WHERE id = ?`).run(
+        s1Market,
+        conv.playerId
+      );
+    }
+  }
+
+  if (s2Unstarted) {
+    // Clear any cached PENDING live_auction_sessions snapshot for Season 2 so it rebuilds with ₹70 Cr purse & sqrt prices
+    db.prepare(`DELETE FROM live_auction_sessions WHERE tournament_id = ?`).run(s2Id);
+  }
+
+  if (!alreadyConverted) {
+    db.prepare(
+      `INSERT INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+       VALUES (?, ?, ?, 'SEASON_2_ECONOMY_OVERHAUL_V1', 'tournament', ?, ?, ?, ?, ?, ?)`
+    ).run(
+      `audit_s2_econ_${Date.now().toString(36)}`,
+      actorUserId,
+      actorName,
+      s2Id,
+      `Applied Season 2 Square-Root Compression Economy (${SEASON_2_FORMULA_VERSION}): median ₹${(medianInr / 1e7).toFixed(3)} Cr, ₹70 Cr purse/team (₹140 Cr pool), 5-tier classification.`,
+      'Official Season 2 auction economy overhaul preserving all Season 1 records.',
+      JSON.stringify(inputs.map((i) => ({ playerId: i.playerId, s1FinalMarketCr: +(i.s1FinalMarketInr / 1e7).toFixed(2) }))),
+      JSON.stringify(
+        computed.conversions.map((c) => ({
+          playerId: c.playerId,
+          s1MarketCr: +(c.s1FinalMarketInr / 1e7).toFixed(2),
+          s2OpenCr: c.compressedOpeningCr,
+          tier: c.assignedTier,
+        }))
+      ),
+      now
+    );
+  }
+
+  return {
+    applied: true,
+    alreadyConverted,
+    formulaVersion: SEASON_2_FORMULA_VERSION,
+    medianMarketPriceInr: medianInr,
+    teamPurseInr: SEASON_2_PURSE_PER_TEAM_INR,
+    totalPurseInr: SEASON_2_PURSE_PER_TEAM_INR * 2,
+    releasedPlayerCount: playersRows.length,
+    convertedLotsCount,
+  };
+}
+
+export interface Season2CaptainAssignmentSummary {
+  applied: boolean;
+  aceCaptainId: string;
+  intrepidCaptainId: string;
+  draftPoolCount: number;
+  auctionStatus: string;
+}
+
+/**
+ * Assigns official Season 2 team captains (`Sai` -> TEAM ACE, `Deepak` -> INTREPID ESPORTS),
+ * marks them as CAPTAIN without generating auction purchase prices, keeps the remaining 8 players
+ * as FREE AGENT available draft lots, removes the captains from the Season 2 draft pool,
+ * preserves all Season 1 historical records & captaincy archives untouched, and unlocks `auc_spl_s2` (`LIVE`).
+ */
+export function assignSeason2OfficialCaptainsAndUnlockAuction(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+  }
+): Season2CaptainAssignmentSummary {
+  const now = options?.now ?? new Date().toISOString();
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 2 Captain Selection (v18)';
+  const s2Id = 'tour_spl_s2';
+  const aucS2Id = 'auc_spl_s2';
+  const aceCapId = 'player_sai';
+  const intCapId = 'player_deepak';
+
+  const s2 = db.prepare(`SELECT id FROM tournaments WHERE id = ?`).get(s2Id) as { id: string } | undefined;
+  const sai = db.prepare(`SELECT id, current_base_price_inr FROM players WHERE id = ?`).get(aceCapId) as
+    | { id: string; current_base_price_inr: number }
+    | undefined;
+  const deepak = db.prepare(`SELECT id, current_base_price_inr FROM players WHERE id = ?`).get(intCapId) as
+    | { id: string; current_base_price_inr: number }
+    | undefined;
+
+  if (!s2 || !sai || !deepak) {
+    return {
+      applied: false,
+      aceCaptainId: aceCapId,
+      intrepidCaptainId: intCapId,
+      draftPoolCount: 0,
+      auctionStatus: 'PENDING',
+    };
+  }
+
+  // 1. Set official Season 2 captains on tournament_teams (budget ₹70 Cr each preserved)
+  db.prepare(
+    `UPDATE tournament_teams
+     SET captain_player_id = ?, budget_inr = ?
+     WHERE tournament_id = ? AND team_id = 'ace'`
+  ).run(aceCapId, SEASON_2_PURSE_PER_TEAM_INR, s2Id);
+
+  db.prepare(
+    `UPDATE tournament_teams
+     SET captain_player_id = ?, budget_inr = ?
+     WHERE tournament_id = ? AND team_id = 'intrepid'`
+  ).run(intCapId, SEASON_2_PURSE_PER_TEAM_INR, s2Id);
+
+  // 2. Update active player statuses: 2 CAPTAINs + remaining players stay FREE_AGENT (unless drafted in S2)
+  db.prepare(
+    `UPDATE players
+     SET active_team_id = NULL,
+         roster_status = 'FREE_AGENT',
+         is_active_captain = 0,
+         updated_at = ?
+     WHERE id NOT IN (?, ?)`
+  ).run(now, aceCapId, intCapId);
+
+  db.prepare(
+    `UPDATE players
+     SET active_team_id = 'ace',
+         roster_status = 'CAPTAIN',
+         is_active_captain = 1,
+         updated_at = ?
+     WHERE id = ?`
+  ).run(now, aceCapId);
+
+  db.prepare(
+    `UPDATE players
+     SET active_team_id = 'intrepid',
+         roster_status = 'CAPTAIN',
+         is_active_captain = 1,
+         updated_at = ?
+     WHERE id = ?`
+  ).run(now, intCapId);
+
+  // 3. Record active Season 2 captaincy history (Season 1 rows stay HISTORICAL & untouched)
+  db.prepare(
+    `DELETE FROM captain_history WHERE tournament_id = ?`
+  ).run(s2Id);
+  db.prepare(
+    `INSERT INTO captain_history (id, tournament_id, team_id, player_id, assigned_at, notes, status, released_at)
+     VALUES ('ch_s2_ace', ?, 'ace', ?, ?, 'Official Season 2 Captain — TEAM ACE', 'ACTIVE', NULL)`
+  ).run(s2Id, aceCapId, now);
+  db.prepare(
+    `INSERT INTO captain_history (id, tournament_id, team_id, player_id, assigned_at, notes, status, released_at)
+     VALUES ('ch_s2_int', ?, 'intrepid', ?, ?, 'Official Season 2 Captain — INTREPID ESPORTS', 'ACTIVE', NULL)`
+  ).run(s2Id, intCapId, now);
+
+  // 4. Create Season 2 CAPTAIN roster entries with 0 purchase price (separate from 4 drafted slots)
+  db.prepare(
+    `DELETE FROM tournament_rosters WHERE tournament_id = ? AND role = 'CAPTAIN'`
+  ).run(s2Id);
+  db.prepare(
+    `DELETE FROM tournament_rosters WHERE tournament_id = ? AND player_id IN (?, ?)`
+  ).run(s2Id, aceCapId, intCapId);
+  db.prepare(
+    `INSERT INTO tournament_rosters (id, tournament_id, tournament_team_id, team_id, player_id, role, auction_base_price_inr, purchase_price_inr, acquired_at)
+     VALUES ('ros_s2_player_sai', ?, 'tt_s2_ace', 'ace', ?, 'CAPTAIN', ?, 0, ?)`
+  ).run(s2Id, aceCapId, sai.current_base_price_inr, now);
+  db.prepare(
+    `INSERT INTO tournament_rosters (id, tournament_id, tournament_team_id, team_id, player_id, role, auction_base_price_inr, purchase_price_inr, acquired_at)
+     VALUES ('ros_s2_player_deepak', ?, 'tt_s2_intrepid', 'intrepid', ?, 'CAPTAIN', ?, 0, ?)`
+  ).run(s2Id, intCapId, deepak.current_base_price_inr, now);
+
+  // 5. Remove official captains from Season 2 AVAILABLE auction lots so 8 draftable Free Agents remain
+  db.prepare(
+    `DELETE FROM auction_lots
+     WHERE auction_id = ? AND player_id IN (?, ?) AND status = 'AVAILABLE'`
+  ).run(aucS2Id, aceCapId, intCapId);
+
+  // 6. Unlock Season 2 Auction (`LIVE` if previously `PENDING`) & reset cached pre-captain live session
+  db.prepare(
+    `UPDATE auctions
+     SET status = 'LIVE'
+     WHERE id = ? AND status = 'PENDING'`
+  ).run(aucS2Id);
+
+  const s2BidsCount = (
+    db.prepare(`SELECT COUNT(*) AS cnt FROM auction_bids WHERE tournament_id = ?`).get(s2Id) as { cnt: number }
+  ).cnt;
+  if (s2BidsCount === 0) {
+    db.prepare(`DELETE FROM live_auction_sessions WHERE tournament_id = ?`).run(s2Id);
+  }
+
+  const remainingLotsCount = (
+    db
+      .prepare(`SELECT COUNT(*) AS cnt FROM auction_lots WHERE auction_id = ?`)
+      .get(aucS2Id) as { cnt: number }
+  ).cnt;
+  const aucStatusRow = db
+    .prepare(`SELECT status FROM auctions WHERE id = ?`)
+    .get(aucS2Id) as { status: string } | undefined;
+
+  db.prepare(
+    `INSERT OR REPLACE INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_2_CAPTAINS_ASSIGNED_AUCTION_UNLOCKED', 'tournament', ?, ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s2_caps_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    actorUserId,
+    actorName,
+    s2Id,
+    `Assigned Season 2 captains (TEAM ACE: Sai, INTREPID ESPORTS: Deepak) and unlocked Season 2 Live Auction (${remainingLotsCount} draftable Free Agents).`,
+    'Official captain selection preceding Season 2 auction bidding.',
+    JSON.stringify({
+      aceCaptainId: aceCapId,
+      intrepidCaptainId: intCapId,
+      draftPoolCount: remainingLotsCount,
+      auctionStatus: aucStatusRow?.status ?? 'LIVE',
+      pursePerTeamCr: SEASON_2_PURSE_PER_TEAM_INR / 1e7,
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    aceCaptainId: aceCapId,
+    intrepidCaptainId: intCapId,
+    draftPoolCount: remainingLotsCount,
+    auctionStatus: aucStatusRow?.status ?? 'LIVE',
+  };
+}
+
+export interface Season2ScreenshotReconciliationSummary {
+  applied: boolean;
+  totalSpentInr: number;
+  intrepidSpentInr: number;
+  aceSpentInr: number;
+  soldCount: number;
+}
+
+const SEASON2_SCREENSHOT_SALES: ReadonlyArray<{
+  playerId: string;
+  teamId: 'ace' | 'intrepid';
+  captainId: string;
+  basePriceInr: number;
+  purchasePriceInr: number;
+  method: 'NORMAL_SOLD' | 'AUTO_SOLD_BASE_PRICE';
+  note: string;
+}> = [
+  {
+    playerId: 'player_sreekar',
+    teamId: 'ace',
+    captainId: 'player_sai',
+    basePriceInr: 170_800_000,
+    purchasePriceInr: 280_800_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: TEAM ACE (₹28.08 Cr)',
+  },
+  {
+    playerId: 'player_ankur',
+    teamId: 'intrepid',
+    captainId: 'player_deepak',
+    basePriceInr: 158_200_000,
+    purchasePriceInr: 218_200_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: INTREPID ESPORTS (₹21.82 Cr)',
+  },
+  {
+    playerId: 'player_vansh',
+    teamId: 'intrepid',
+    captainId: 'player_deepak',
+    basePriceInr: 101_100_000,
+    purchasePriceInr: 151_100_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: INTREPID ESPORTS (₹15.11 Cr)',
+  },
+  {
+    playerId: 'player_harsh',
+    teamId: 'ace',
+    captainId: 'player_sai',
+    basePriceInr: 102_700_000,
+    purchasePriceInr: 122_700_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: TEAM ACE (₹12.27 Cr)',
+  },
+  {
+    playerId: 'player_prashanth',
+    teamId: 'intrepid',
+    captainId: 'player_deepak',
+    basePriceInr: 66_000_000,
+    purchasePriceInr: 96_000_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: INTREPID ESPORTS (₹9.60 Cr)',
+  },
+  {
+    playerId: 'player_manish',
+    teamId: 'ace',
+    captainId: 'player_sai',
+    basePriceInr: 86_000_000,
+    purchasePriceInr: 86_000_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: TEAM ACE (₹8.60 Cr)',
+  },
+  {
+    playerId: 'player_ajay',
+    teamId: 'intrepid',
+    captainId: 'player_deepak',
+    basePriceInr: 65_300_000,
+    purchasePriceInr: 65_300_000,
+    method: 'NORMAL_SOLD',
+    note: 'Verified Season 2 Auction Screenshot: INTREPID ESPORTS (₹6.53 Cr)',
+  },
+  {
+    playerId: 'player_arpit',
+    teamId: 'ace',
+    captainId: 'player_sai',
+    basePriceInr: 64_800_000,
+    purchasePriceInr: 64_800_000,
+    method: 'AUTO_SOLD_BASE_PRICE',
+    note: 'Auto-assigned to TEAM ACE (1× Base ₹6.48 Cr)',
+  },
+];
+
+/**
+ * Reconciles the verified Season 2 live auction screenshots (8/8 sold, ₹108.49 Cr total:
+ * INTREPID ₹53.06 Cr, TEAM ACE ₹55.43 Cr, ₹31.51 Cr remaining) into SQLite without
+ * altering Season 1 records or fabricating unverified intermediate bids.
+ */
+export function reconcileSeason2AuctionFromScreenshots(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+  }
+): Season2ScreenshotReconciliationSummary {
+  const s2Id = 'tour_spl_s2';
+  const aucS2Id = 'auc_spl_s2';
+  const now = options?.now ?? '2026-12-16T09:38:14.000Z';
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 2 Auction Screenshot Reconciliation (v19)';
+
+  const s2 = db.prepare(`SELECT id FROM tournaments WHERE id = ?`).get(s2Id) as { id: string } | undefined;
+  const ttAce = db
+    .prepare(`SELECT id FROM tournament_teams WHERE tournament_id = ? AND team_id = 'ace'`)
+    .get(s2Id) as { id: string } | undefined;
+  const ttInt = db
+    .prepare(`SELECT id FROM tournament_teams WHERE tournament_id = ? AND team_id = 'intrepid'`)
+    .get(s2Id) as { id: string } | undefined;
+
+  if (!s2 || !ttAce || !ttInt) {
+    return {
+      applied: false,
+      totalSpentInr: 0,
+      intrepidSpentInr: 0,
+      aceSpentInr: 0,
+      soldCount: 0,
+    };
+  }
+
+  // Ensure captains are assigned properly first
+  db.prepare(
+    `UPDATE tournament_teams SET captain_player_id = 'player_sai', budget_inr = ?, spent_inr = 554300000 WHERE id = ?`
+  ).run(SEASON_2_PURSE_PER_TEAM_INR, ttAce.id);
+  db.prepare(
+    `UPDATE tournament_teams SET captain_player_id = 'player_deepak', budget_inr = ?, spent_inr = 530600000 WHERE id = ?`
+  ).run(SEASON_2_PURSE_PER_TEAM_INR, ttInt.id);
+
+  // Ensure auc_spl_s2 exists & is COMPLETED
+  db.prepare(
+    `INSERT INTO auctions (id, tournament_id, name, status, created_at, completed_at)
+     VALUES (?, ?, 'Season 2 Player Auction', 'COMPLETED', ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = 'Season 2 Player Auction', status = 'COMPLETED', completed_at = excluded.completed_at`
+  ).run(aucS2Id, s2Id, '2026-12-16T00:00:00.000Z', now);
+
+  // Rebuild auction_lots for auc_spl_s2 cleanly (8 verified draft lots, no captains)
+  db.prepare(`DELETE FROM auction_lots WHERE auction_id = ?`).run(aucS2Id);
+  const insLot = db.prepare(
+    `INSERT INTO auction_lots (id, auction_id, tournament_id, player_id, base_price_inr, status, winning_team_id, purchased_by_captain_id, purchase_price_inr, method, notes, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'SOLD', ?, ?, ?, ?, ?, ?)`
+  );
+
+  // Rebuild tournament_rosters for tour_spl_s2 cleanly (2 Captains + 8 Drafted)
+  db.prepare(`DELETE FROM tournament_rosters WHERE tournament_id = ?`).run(s2Id);
+  const insRoster = db.prepare(
+    `INSERT INTO tournament_rosters (id, tournament_id, tournament_team_id, team_id, player_id, role, auction_base_price_inr, purchase_price_inr, acquired_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  const saiRow = db
+    .prepare(`SELECT current_base_price_inr FROM players WHERE id = 'player_sai'`)
+    .get() as { current_base_price_inr: number } | undefined;
+  const deepakRow = db
+    .prepare(`SELECT current_base_price_inr FROM players WHERE id = 'player_deepak'`)
+    .get() as { current_base_price_inr: number } | undefined;
+
+  insRoster.run(
+    'ros_s2_cap_ace',
+    s2Id,
+    ttAce.id,
+    'ace',
+    'player_sai',
+    'CAPTAIN',
+    saiRow?.current_base_price_inr ?? 119_600_000,
+    0,
+    now
+  );
+  insRoster.run(
+    'ros_s2_cap_int',
+    s2Id,
+    ttInt.id,
+    'intrepid',
+    'player_deepak',
+    'CAPTAIN',
+    deepakRow?.current_base_price_inr ?? 67_300_000,
+    0,
+    now
+  );
+
+  db.prepare(
+    `UPDATE players SET active_team_id = 'ace', roster_status = 'CAPTAIN', is_active_captain = 1, updated_at = ? WHERE id = 'player_sai'`
+  ).run(now);
+  db.prepare(
+    `UPDATE players SET active_team_id = 'intrepid', roster_status = 'CAPTAIN', is_active_captain = 1, updated_at = ? WHERE id = 'player_deepak'`
+  ).run(now);
+
+  for (const sale of SEASON2_SCREENSHOT_SALES) {
+    const ttId = sale.teamId === 'ace' ? ttAce.id : ttInt.id;
+    insLot.run(
+      `lot_s2_${sale.playerId}`,
+      aucS2Id,
+      s2Id,
+      sale.playerId,
+      sale.basePriceInr,
+      sale.teamId,
+      sale.captainId,
+      sale.purchasePriceInr,
+      sale.method,
+      sale.note,
+      now
+    );
+    insRoster.run(
+      `ros_s2_${sale.playerId}`,
+      s2Id,
+      ttId,
+      sale.teamId,
+      sale.playerId,
+      'DRAFTED',
+      sale.basePriceInr,
+      sale.purchasePriceInr,
+      now
+    );
+    db.prepare(
+      `UPDATE players SET active_team_id = ?, roster_status = 'ASSIGNED', is_active_captain = 0, updated_at = ? WHERE id = ?`
+    ).run(sale.teamId, now, sale.playerId);
+  }
+
+  // Ensure Season 2 captain history ACTIVE
+  db.prepare(
+    `INSERT OR REPLACE INTO captain_history (id, tournament_id, team_id, player_id, assigned_at, released_at, status, notes)
+     VALUES
+       ('ch_s2_ace', ?, 'ace', 'player_sai', ?, NULL, 'ACTIVE', 'Season 2 Captain — TEAM ACE'),
+       ('ch_s2_int', ?, 'intrepid', 'player_deepak', ?, NULL, 'ACTIVE', 'Season 2 Captain — INTREPID ESPORTS')`
+  ).run(s2Id, '2026-12-16T08:55:00.000Z', s2Id, '2026-12-16T08:55:00.000Z');
+
+  // Clear cached live_auction_sessions for tour_spl_s2 so COMPLETED state rebuilds cleanly from lots & rosters
+  db.prepare(`DELETE FROM live_auction_sessions WHERE tournament_id = ?`).run(s2Id);
+
+  db.prepare(
+    `INSERT OR REPLACE INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_2_AUCTION_SCREENSHOT_RECONCILED', 'auction', ?, ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s2_reconcile_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    actorUserId,
+    actorName,
+    aucS2Id,
+    'Reconciled official Season 2 Live Auction screenshots (8/8 sold: ₹108.49 Cr total, INTREPID ₹53.06 Cr, TEAM ACE ₹55.43 Cr, ₹31.51 Cr left).',
+    'Verified live broadcast screenshot reconciliation after client-only session.',
+    JSON.stringify({
+      totalSpentInr: 1_084_900_000,
+      intrepidSpentInr: 530_600_000,
+      aceSpentInr: 554_300_000,
+      remainingCombinedInr: 315_100_000,
+      soldCount: 8,
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    totalSpentInr: 1_084_900_000,
+    intrepidSpentInr: 530_600_000,
+    aceSpentInr: 554_300_000,
+    soldCount: 8,
+  };
+}
+
+export interface Season2Match1ResultSummary {
+  applied: boolean;
+  tournamentStatus: string;
+  matchStatus: string;
+  winnerTeamId: string;
+  aceEliminations: number;
+  intrepidEliminations: number;
+  totalEliminations: number;
+  matchedCount: number;
+  unmatchedIgns: string[];
+  valuationsUpdated: number;
+}
+
+const SEASON2_OFFICIAL_IGNS: ReadonlyArray<{ playerId: string; ign: string }> = [
+  { playerId: 'player_sai', ign: 'TAxKabooM' },
+  { playerId: 'player_harsh', ign: 'CoolHarshOP' },
+  { playerId: 'player_sreekar', ign: 'TAxDusTieFTR' },
+  { playerId: 'player_arpit', ign: 'TAxUNB10' },
+  { playerId: 'player_manish', ign: 'Daddy Manish' },
+  { playerId: 'player_vansh', ign: 'OGxVanSH' },
+  { playerId: 'player_ankur', ign: 'TAxAnKuR' },
+  { playerId: 'player_deepak', ign: 'TAxDeepxMETA' },
+  { playerId: 'player_ajay', ign: 'TAxAjuu' },
+  { playerId: 'player_prashanth', ign: 'TAxKanna3351t' },
+];
+
+const SEASON2_MATCH1_PLAYER_ROWS: ReadonlyArray<{
+  inputIgn: string;
+  expectedTeamId: 'ace' | 'intrepid';
+  eliminations: number;
+}> = [
+  { inputIgn: 'TAxKabooM', expectedTeamId: 'ace', eliminations: 15 },
+  { inputIgn: 'CoolHarshOP', expectedTeamId: 'ace', eliminations: 5 },
+  { inputIgn: 'TAxDusTieFTR', expectedTeamId: 'ace', eliminations: 16 },
+  { inputIgn: 'TAxUNB10', expectedTeamId: 'ace', eliminations: 5 },
+  { inputIgn: 'Daddy Manish', expectedTeamId: 'ace', eliminations: 8 },
+  { inputIgn: 'OGxVanSH', expectedTeamId: 'intrepid', eliminations: 13 },
+  { inputIgn: 'TAxAnKuR', expectedTeamId: 'intrepid', eliminations: 13 },
+  { inputIgn: 'TAxDeepxMETA', expectedTeamId: 'intrepid', eliminations: 13 },
+  { inputIgn: 'TAxAjuu', expectedTeamId: 'intrepid', eliminations: 5 },
+  { inputIgn: 'TAxKanna3351t', expectedTeamId: 'intrepid', eliminations: 3 },
+];
+
+const SEASON2_MATCH1_NOTES =
+  'Official Season 2 Match 1: TEAM ACE defeated INTREPID ESPORTS 49–47 eliminations (96 combined; Leaderboard Rank #1 ACE [9 wins] vs Rank #2 INTREPID [8 wins]). Match MVP pending official announcement; unavailable telemetry omitted.';
+
+/**
+ * Records official SPL Season 2 Match 1 result (Team Ace 1–0 INTREPID ESPORTS; 49 vs 47 eliminations;
+ * Rank #1 vs #2; 9 vs 8 in-game wins; no Match MVP assigned; unavailable stats strictly NULL),
+ * updates Season 2 IGNs while preserving aliases & Season 1 / Season 2 auction history, and triggers
+ * 4-factor relative valuation recalculation anchored on Season 2 purchase prices.
+ */
+export function applySeason2Match1Result(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+    syncValuations?: boolean;
+  }
+): Season2Match1ResultSummary {
+  const s2Id = 'tour_spl_s2';
+  const m1Id = 'match_s2_m1';
+  const now = options?.now ?? '2026-12-23T09:50:00.000Z';
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 2 Match 1 Official Import (v20)';
+
+  const s2 = db.prepare(`SELECT id FROM tournaments WHERE id = ?`).get(s2Id) as { id: string } | undefined;
+  if (!s2) {
+    return {
+      applied: false,
+      tournamentStatus: 'MISSING',
+      matchStatus: 'MISSING',
+      winnerTeamId: 'ace',
+      aceEliminations: 0,
+      intrepidEliminations: 0,
+      totalEliminations: 0,
+      matchedCount: 0,
+      unmatchedIgns: [],
+      valuationsUpdated: 0,
+    };
+  }
+
+  // 1. Update official Season 2 IGNs cleanly on existing players (preserving Season 1 aliases in map)
+  const updIgn = db.prepare(`UPDATE players SET ign = ?, updated_at = ? WHERE id = ?`);
+  for (const row of SEASON2_OFFICIAL_IGNS) {
+    updIgn.run(row.ign, now, row.playerId);
+  }
+
+  const allPlayers = db
+    .prepare(`SELECT id, name, ign FROM players`)
+    .all() as unknown as IgnMatchCandidate[];
+
+  const resolutions: IgnResolutionResult[] = [];
+  const unmatchedIgns: string[] = [];
+  const seenPlayerIds = new Set<string>();
+  const resolvedRows: Array<{ playerId: string; teamId: 'ace' | 'intrepid'; eliminations: number }> = [];
+
+  for (const row of SEASON2_MATCH1_PLAYER_ROWS) {
+    const res = resolvePlayerByIgn(allPlayers, row.inputIgn);
+    resolutions.push(res);
+    if (!res.matched || !res.playerId) {
+      unmatchedIgns.push(row.inputIgn);
+      continue;
+    }
+    if (seenPlayerIds.has(res.playerId)) {
+      throw new Error(`Duplicate Match 1 player mapping for ${row.inputIgn}.`);
+    }
+    seenPlayerIds.add(res.playerId);
+    resolvedRows.push({
+      playerId: res.playerId,
+      teamId: row.expectedTeamId,
+      eliminations: row.eliminations,
+    });
+  }
+
+  if (unmatchedIgns.length > 0) {
+    throw new Error(`Unmatched Season 2 Match 1 player IGNs: ${unmatchedIgns.join(', ')}.`);
+  }
+
+  // 2. Mark Season 2 LIVE (Team Ace leads Best of 7 1–0)
+  db.prepare(
+    `UPDATE tournaments
+     SET status = 'LIVE',
+         format = 'Best of 7 • First to 4 Wins',
+         total_matches = 7,
+         wins_to_championship = 4
+     WHERE id = ? AND status != 'COMPLETED'`
+  ).run(s2Id);
+
+  // 3. Upsert Match 1 COMPLETED (Team Ace 49–47 vs Intrepid Esports, Rank 1 vs 2, wins 9 vs 8, no MVP)
+  db.prepare(
+    `INSERT INTO matches (id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes)
+     VALUES (?, ?, 1, 1, 'Day 1 • Match 1 (23 Dec)', 'Best of 7', 'COMPLETED', 1, 'ace', 'intrepid', 'ace', ?)
+     ON CONFLICT(id) DO UPDATE SET
+       status = 'COMPLETED',
+       published = 1,
+       winner_team_id = 'ace',
+       scheduled_at = excluded.scheduled_at,
+       format = 'Best of 7',
+       notes = excluded.notes`
+  ).run(m1Id, s2Id, SEASON2_MATCH1_NOTES);
+
+  // Ensure Matches 2..7 exist as UPCOMING slots in Best of 7 without overwriting any later saved matches
+  const insUpcoming = db.prepare(
+    `INSERT OR IGNORE INTO matches (id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes)
+     VALUES (?, ?, ?, ?, 'Pending Schedule', 'Best of 7', 'UPCOMING', 1, 'ace', 'intrepid', NULL, 'Scheduled Season 2 Best of 7 fixture (pending).')`
+  );
+  for (let mNum = 2; mNum <= 7; mNum++) {
+    const day = mNum <= 3 ? 1 : mNum <= 5 ? 2 : 3;
+    insUpcoming.run(`match_s2_m${mNum}`, s2Id, mNum, day);
+  }
+
+  // 4. Persist exact Match 1 eliminations (idempotent, NO fabricated damage/assists/survival/K-D, NO MVP)
+  db.prepare(`DELETE FROM match_player_performances WHERE match_id = ?`).run(m1Id);
+  db.prepare(`DELETE FROM mvp_awards WHERE match_id = ?`).run(m1Id);
+
+  const perfInputs = resolvedRows.map((r) => ({
+    playerId: r.playerId,
+    teamId: r.teamId,
+    eliminations: r.eliminations,
+    damageDealt: null,
+    damageTaken: null,
+    timesEliminated: null,
+    assists: null,
+    survivalTimeSeconds: null,
+    placementContribution: null,
+  }));
+
+  const ratings = computeNormalizedMatchRatings(perfInputs, 'ace', 'COMPLETED', true);
+  const insPerf = db.prepare(
+    `INSERT INTO match_player_performances (
+      id, match_id, tournament_id, player_id, team_id,
+      eliminations, damage_dealt, damage_taken, times_eliminated,
+      assists, survival_time_seconds, placement_contribution,
+      match_rating, rating_status, recorded_at
+    ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)`
+  );
+
+  for (const r of perfInputs) {
+    const ratingObj = ratings[r.playerId] ?? { score: null, status: 'PENDING' };
+    const perfId = `perf_s2_m1_${r.playerId.replace(/^player_/, '')}`;
+    insPerf.run(perfId, m1Id, s2Id, r.playerId, r.teamId, r.eliminations, ratingObj.score, ratingObj.status, now);
+  }
+
+  // 5. Trigger 4-factor Season 2 valuation recalculation anchored on Season 2 purchase prices
+  let valuationsUpdated = 0;
+  if (options?.syncValuations !== false) {
+    const syncRes = syncAutoPublishedValuations(db, {
+      tournamentId: s2Id,
+      matchId: m1Id,
+      sourceType: 'AUTO_MATCH',
+      actorUserId,
+      actorName,
+      now,
+      triggerEvent: m1Id,
+    });
+    valuationsUpdated = syncRes.updatedCount;
+  }
+
+  // 6. Audit record
+  db.prepare(
+    `INSERT OR REPLACE INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_2_MATCH_1_COMPLETED', 'match', ?, ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s2_m1_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    actorUserId,
+    actorName,
+    m1Id,
+    'Recorded SPL Season 2 Match 1: TEAM ACE 1–0 INTREPID ESPORTS (49–47 eliminations, 96 total, 9–8 in-game wins, MVP undeclared).',
+    'Official Season 2 Match 1 import.',
+    JSON.stringify({
+      winnerTeamId: 'ace',
+      aceEliminations: 49,
+      intrepidEliminations: 47,
+      totalEliminations: 96,
+      rank1: { teamId: 'ace', wins: 9 },
+      rank2: { teamId: 'intrepid', wins: 8 },
+      mvpAwarded: null,
+      valuationsUpdated,
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    tournamentStatus: 'LIVE',
+    matchStatus: 'COMPLETED',
+    winnerTeamId: 'ace',
+    aceEliminations: 49,
+    intrepidEliminations: 47,
+    totalEliminations: 96,
+    matchedCount: resolvedRows.length,
+    unmatchedIgns,
+    valuationsUpdated,
   };
 }

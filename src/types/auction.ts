@@ -36,11 +36,20 @@ export type AuctionStatus =
   | 'NEXT_PLAYER'
   | 'COMPLETED';
 
+export type AuctionTierLabel =
+  | 'ELITE'
+  | 'DIAMOND'
+  | 'PLATINUM'
+  | 'GOLD'
+  | 'BRONZE'
+  | 'PRO'
+  | 'UNDERGODS';
+
 export interface Player {
   id: string;
   name: string;
   tier: 1 | 2 | 3;
-  tierLabel: 'ELITE' | 'PRO' | 'UNDERGODS';
+  tierLabel: AuctionTierLabel;
   basePrice: number; // integer INR
   status: PlayerStatus;
   soldTo: TeamId | null;

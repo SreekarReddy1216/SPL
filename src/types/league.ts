@@ -15,13 +15,24 @@ export interface AuthUser {
   role: UserRole;
 }
 
+export type LeagueTierLabel =
+  | 'ELITE'
+  | 'DIAMOND'
+  | 'PLATINUM'
+  | 'GOLD'
+  | 'BRONZE'
+  | 'PRO'
+  | 'UNDERGODS'
+  | 'CAPTAIN';
+
 export interface LeaguePlayer {
   id: string;
   name: string;
   ign: string;
   avatar: string;
-  tierLabel: 'ELITE' | 'PRO' | 'UNDERGODS' | 'CAPTAIN';
+  tierLabel: LeagueTierLabel;
   initialBasePriceInr: number;
+  season1FinalMarketInr?: number | null;
   currentBasePriceInr: number;
   activeTeamId?: string | null;
   rosterStatus?: 'FREE_AGENT' | 'ASSIGNED' | 'CAPTAIN';
@@ -338,12 +349,25 @@ export interface CanonicalFinancialSummary {
     forceBuy2x: number;
   };
   tierBreakdown: Array<{
-    tierLabel: 'ELITE' | 'PRO' | 'UNDERGODS';
+    tierLabel: string;
     totalCount: number;
     soldCount: number;
     totalSpendInr: number;
     avgPriceInr: number;
   }>;
+}
+
+export interface Season2OpeningConversionRecord {
+  id: string;
+  tournamentId: string;
+  playerId: string;
+  formulaVersion: string;
+  sourceMarketPriceInr: number;
+  medianMarketPriceInr: number;
+  unroundedCompressedInr: number;
+  compressedOpeningInr: number;
+  assignedTier: string;
+  createdAt: string;
 }
 
 export interface CanonicalTournamentComputed {
@@ -383,6 +407,7 @@ export interface LeagueSnapshot {
   rosters: TournamentRosterRecord[];
   matches: LeagueMatchRecord[];
   valuations: PlayerValuationRecord[];
+  season2Conversions?: Season2OpeningConversionRecord[];
   auditLogs: AuditLogRecord[];
   computedByTournament?: Record<string, CanonicalTournamentComputed>;
   allTimeLeaderboard?: TournamentLeaderboardRow[];

@@ -325,26 +325,28 @@ export function PlayerRankings({
                         </div>
                       </div>
 
-                      <div className="pt-gutter-xs border-t border-outline flex items-center justify-between gap-gutter-xs">
-                        <button
-                          type="button"
-                          onClick={() => openEditPlayer(p)}
-                          className="flex-1 px-gutter-sm py-gutter-xs bg-surface-elevated border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface hover:border-primary transition-colors duration-state-change"
-                        >
-                          {canRenamePlayers && p.status === 'AVAILABLE' ? 'Edit / Photo' : 'Change Photo'}
-                        </button>
-                        {state.adminEditUnlocked && (
+                      {state.status !== 'COMPLETED' && (
+                        <div className="pt-gutter-xs border-t border-outline flex items-center justify-between gap-gutter-xs">
                           <button
                             type="button"
-                            onClick={() => onRemovePlayerFromPool(p.id)}
-                            aria-label={`Remove ${p.name}`}
-                            title={`Remove ${p.name} from pool`}
-                            className="inline-flex items-center justify-center w-8 h-8 bg-surface-elevated border border-outline-strong rounded-sm text-on-surface-muted hover:text-on-secondary hover:bg-secondary hover:border-secondary transition-colors duration-state-change"
+                            onClick={() => openEditPlayer(p)}
+                            className="flex-1 px-gutter-sm py-gutter-xs bg-surface-elevated border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface hover:border-primary transition-colors duration-state-change"
                           >
-                            <span className="material-symbols-outlined text-body-md">delete</span>
+                            {canRenamePlayers && p.status === 'AVAILABLE' ? 'Edit / Photo' : 'Change Photo'}
                           </button>
-                        )}
-                      </div>
+                          {state.adminEditUnlocked && (
+                            <button
+                              type="button"
+                              onClick={() => onRemovePlayerFromPool(p.id)}
+                              aria-label={`Remove ${p.name}`}
+                              title={`Remove ${p.name} from pool`}
+                              className="inline-flex items-center justify-center w-8 h-8 bg-surface-elevated border border-outline-strong rounded-sm text-on-surface-muted hover:text-on-secondary hover:bg-secondary hover:border-secondary transition-colors duration-state-change"
+                            >
+                              <span className="material-symbols-outlined text-body-md">delete</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </motion.article>
                 );

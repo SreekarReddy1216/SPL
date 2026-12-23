@@ -19,6 +19,7 @@ import type {
   LeagueTeam,
   MatchPerformanceRecord,
   PlayerValuationRecord,
+  Season2OpeningConversionRecord,
   TournamentRecord,
   TournamentRosterRecord,
   TournamentTeamRecord,
@@ -29,9 +30,13 @@ import { syncAutoPublishedValuations } from './autoValuationSync';
 import {
   applySeason1Match3Result,
   applySeason1Match4Result,
+  applySeason2EconomyOverhaul,
+  applySeason2Match1Result,
   applySreekarMatch3And4Mvps,
+  assignSeason2OfficialCaptainsAndUnlockAuction,
   closeSeasonOneAndPrepareSeasonTwo,
   finalizeSeason1Match5AndChampionship,
+  reconcileSeason2AuctionFromScreenshots,
 } from './matchImport';
 import {
   calculatePostMatchValuationProposals,
@@ -40,7 +45,7 @@ import {
 } from './valuationEngine';
 
 const CR = 10_000_000; // ₹1 Crore = 10,000,000 INR
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 20;
 
 const SEASON1_SCREENSHOT_ALLOCATIONS = [
   { id: 'player_ankur', team: 'intrepid', base: 25 * CR, price: 44 * CR, method: 'NORMAL_SOLD' },
@@ -120,8 +125,9 @@ export function initializeSchema(db: DatabaseSync): void {
       name TEXT NOT NULL,
       ign TEXT NOT NULL UNIQUE,
       avatar TEXT NOT NULL,
-      tier_label TEXT NOT NULL CHECK (tier_label IN ('ELITE', 'PRO', 'UNDERGODS', 'CAPTAIN')),
+      tier_label TEXT NOT NULL CHECK (tier_label IN ('ELITE', 'DIAMOND', 'PLATINUM', 'GOLD', 'BRONZE', 'PRO', 'UNDERGODS', 'CAPTAIN')),
       initial_base_price_inr INTEGER NOT NULL CHECK (initial_base_price_inr >= 0),
+      season1_final_market_inr INTEGER,
       current_base_price_inr INTEGER NOT NULL CHECK (current_base_price_inr >= 0),
       active_team_id TEXT,
       roster_status TEXT NOT NULL DEFAULT 'FREE_AGENT' CHECK (roster_status IN ('FREE_AGENT', 'ASSIGNED', 'CAPTAIN')),
@@ -336,6 +342,22 @@ export function initializeSchema(db: DatabaseSync): void {
       FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT,
       FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
       FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS auction_opening_conversions (
+      id TEXT PRIMARY KEY,
+      tournament_id TEXT NOT NULL,
+      player_id TEXT NOT NULL,
+      formula_version TEXT NOT NULL,
+      source_market_price_inr INTEGER NOT NULL,
+      median_market_price_inr REAL NOT NULL,
+      unrounded_compressed_inr REAL NOT NULL,
+      compressed_opening_inr INTEGER NOT NULL,
+      assigned_tier TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (tournament_id, player_id, formula_version),
+      FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+      FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS audit_logs (
@@ -909,6 +931,108 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
         });
       },
     },
+    {
+      version: 15,
+      name: 'reclassify_ajay_arpit_undergods_5cr',
+      up: () => {
+        const now = new Date().toISOString();
+        db.prepare(
+          `UPDATE players
+           SET tier_label = 'UNDERGODS',
+               initial_base_price_inr = ?,
+               updated_at = ?
+           WHERE id IN ('player_ajay', 'player_arpit')`
+        ).run(5 * CR, now);
+
+        db.prepare(
+          `UPDATE tournament_rosters
+           SET auction_base_price_inr = ?
+           WHERE tournament_id = 'tour_spl_s1'
+             AND player_id IN ('player_ajay', 'player_arpit')`
+        ).run(5 * CR);
+
+        closeSeasonOneAndPrepareSeasonTwo(db, {
+          actorUserId: 'system',
+          actorName: 'Ajay & Arpit Reclassified to Undergods ₹5 Cr Base (v15)',
+          now,
+        });
+      },
+    },
+    {
+      version: 16,
+      name: 'schedule_season2_official_details',
+      up: () => {
+        const now = new Date().toISOString();
+        closeSeasonOneAndPrepareSeasonTwo(db, {
+          actorUserId: 'system',
+          actorName: 'Season 2 Official Scheduling (16 Jan 2027, Best of 7) (v16)',
+          now,
+        });
+      },
+    },
+    {
+      version: 17,
+      name: 'overhaul_season2_sqrt_economy_v1',
+      up: () => {
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS auction_opening_conversions (
+            id TEXT PRIMARY KEY,
+            tournament_id TEXT NOT NULL,
+            player_id TEXT NOT NULL,
+            formula_version TEXT NOT NULL,
+            source_market_price_inr INTEGER NOT NULL,
+            median_market_price_inr REAL NOT NULL,
+            unrounded_compressed_inr REAL NOT NULL,
+            compressed_opening_inr INTEGER NOT NULL,
+            assigned_tier TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (tournament_id, player_id, formula_version),
+            FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+            FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+          );
+        `);
+        const now = new Date().toISOString();
+        applySeason2EconomyOverhaul(db, {
+          actorUserId: 'system',
+          actorName: 'Season 2 Economy Overhaul — Sqrt Compression + ₹70 Cr Purse + 5 Tiers (v17)',
+          now,
+        });
+      },
+    },
+    {
+      version: 18,
+      name: 'assign_season2_captains_sai_deepak_unlock_auction',
+      up: () => {
+        const now = new Date().toISOString();
+        assignSeason2OfficialCaptainsAndUnlockAuction(db, {
+          actorUserId: 'system',
+          actorName: 'Official Season 2 Captains Assigned (Sai [ACE], Deepak [INTREPID]) & Auction Unlocked (v18)',
+          now,
+        });
+      },
+    },
+    {
+      version: 19,
+      name: 'reconcile_season2_auction_screenshots_108_49cr',
+      up: () => {
+        reconcileSeason2AuctionFromScreenshots(db, {
+          actorUserId: 'system',
+          actorName: 'Official Season 2 Auction Screenshot Reconciliation (₹108.49 Cr, 8/8 Sold) (v19)',
+          now: '2026-12-16T09:38:14.000Z',
+        });
+      },
+    },
+    {
+      version: 20,
+      name: 'import_season2_match1_official_result',
+      up: () => {
+        applySeason2Match1Result(db, {
+          actorUserId: 'system',
+          actorName: 'Official Season 2 Match 1 Import (Team Ace 1–0, 49–47 Elims) (v20)',
+          now: '2026-12-23T09:50:00.000Z',
+        });
+      },
+    },
   ];
 
   const applied = new Set(getAppliedMigrations(db).map((m) => m.version));
@@ -986,6 +1110,63 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
     const fkIssues = db.prepare(`PRAGMA foreign_key_check`).all() as any[];
     if (fkIssues.length > 0) {
       throw new Error(`Foreign-key check failed after rebuilding matches table: ${JSON.stringify(fkIssues)}`);
+    }
+  }
+
+  // Upgrade players CHECK constraint to support all 5 Season 2 tiers (ELITE, DIAMOND, PLATINUM, GOLD, BRONZE) + season1_final_market_inr
+  const playersSql = (
+    db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'players'`).get() as
+      | { sql?: string }
+      | undefined
+  )?.sql;
+  if (playersSql && !playersSql.includes("'DIAMOND'")) {
+    const pCols = (db.prepare(`PRAGMA table_info(players)`).all() as any[]).map((c) => c.name);
+    const hasS1Market = pCols.includes('season1_final_market_inr');
+    const hasActiveTeam = pCols.includes('active_team_id');
+    const hasRosterStatus = pCols.includes('roster_status');
+    const hasActiveCap = pCols.includes('is_active_captain');
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      withTransaction(db, () => {
+        db.exec(`
+          CREATE TABLE players_v17 (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            ign TEXT NOT NULL UNIQUE,
+            avatar TEXT NOT NULL,
+            tier_label TEXT NOT NULL CHECK (tier_label IN ('ELITE', 'DIAMOND', 'PLATINUM', 'GOLD', 'BRONZE', 'PRO', 'UNDERGODS', 'CAPTAIN')),
+            initial_base_price_inr INTEGER NOT NULL CHECK (initial_base_price_inr >= 0),
+            season1_final_market_inr INTEGER,
+            current_base_price_inr INTEGER NOT NULL CHECK (current_base_price_inr >= 0),
+            active_team_id TEXT,
+            roster_status TEXT NOT NULL DEFAULT 'FREE_AGENT' CHECK (roster_status IN ('FREE_AGENT', 'ASSIGNED', 'CAPTAIN')),
+            is_active_captain INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          INSERT INTO players_v17 (
+            id, name, ign, avatar, tier_label, initial_base_price_inr, season1_final_market_inr, current_base_price_inr,
+            active_team_id, roster_status, is_active_captain, created_at, updated_at
+          )
+          SELECT
+            id, name, ign, avatar, tier_label, initial_base_price_inr,
+            ${hasS1Market ? 'season1_final_market_inr' : 'NULL'},
+            current_base_price_inr,
+            ${hasActiveTeam ? 'active_team_id' : 'NULL'},
+            ${hasRosterStatus ? 'roster_status' : "'FREE_AGENT'"},
+            ${hasActiveCap ? 'is_active_captain' : '0'},
+            created_at, updated_at
+          FROM players;
+          DROP TABLE players;
+          ALTER TABLE players_v17 RENAME TO players;
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+    const fkIssuesPlayers = db.prepare(`PRAGMA foreign_key_check`).all() as any[];
+    if (fkIssuesPlayers.length > 0) {
+      throw new Error(`Foreign-key check failed after rebuilding players table: ${JSON.stringify(fkIssuesPlayers)}`);
     }
   }
 
@@ -1068,6 +1249,63 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
     }
   }
 
+  // Upgrade players CHECK constraint to support all 5 Season 2 tiers (ELITE, DIAMOND, PLATINUM, GOLD, BRONZE) + season1_final_market_inr
+  const playersSql = (
+    db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'players'`).get() as
+      | { sql?: string }
+      | undefined
+  )?.sql;
+  if (playersSql && !playersSql.includes("'DIAMOND'")) {
+    const pCols = (db.prepare(`PRAGMA table_info(players)`).all() as any[]).map((c) => c.name);
+    const hasS1Market = pCols.includes('season1_final_market_inr');
+    const hasActiveTeam = pCols.includes('active_team_id');
+    const hasRosterStatus = pCols.includes('roster_status');
+    const hasActiveCap = pCols.includes('is_active_captain');
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      withTransaction(db, () => {
+        db.exec(`
+          CREATE TABLE players_v17 (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            ign TEXT NOT NULL UNIQUE,
+            avatar TEXT NOT NULL,
+            tier_label TEXT NOT NULL CHECK (tier_label IN ('ELITE', 'DIAMOND', 'PLATINUM', 'GOLD', 'BRONZE', 'PRO', 'UNDERGODS', 'CAPTAIN')),
+            initial_base_price_inr INTEGER NOT NULL CHECK (initial_base_price_inr >= 0),
+            season1_final_market_inr INTEGER,
+            current_base_price_inr INTEGER NOT NULL CHECK (current_base_price_inr >= 0),
+            active_team_id TEXT,
+            roster_status TEXT NOT NULL DEFAULT 'FREE_AGENT' CHECK (roster_status IN ('FREE_AGENT', 'ASSIGNED', 'CAPTAIN')),
+            is_active_captain INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          INSERT INTO players_v17 (
+            id, name, ign, avatar, tier_label, initial_base_price_inr, season1_final_market_inr, current_base_price_inr,
+            active_team_id, roster_status, is_active_captain, created_at, updated_at
+          )
+          SELECT
+            id, name, ign, avatar, tier_label, initial_base_price_inr,
+            ${hasS1Market ? 'season1_final_market_inr' : 'NULL'},
+            current_base_price_inr,
+            ${hasActiveTeam ? 'active_team_id' : 'NULL'},
+            ${hasRosterStatus ? 'roster_status' : "'FREE_AGENT'"},
+            ${hasActiveCap ? 'is_active_captain' : '0'},
+            created_at, updated_at
+          FROM players;
+          DROP TABLE players;
+          ALTER TABLE players_v17 RENAME TO players;
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+    const fkIssuesPlayers = db.prepare(`PRAGMA foreign_key_check`).all() as any[];
+    if (fkIssuesPlayers.length > 0) {
+      throw new Error(`Foreign-key check failed after rebuilding players table: ${JSON.stringify(fkIssuesPlayers)}`);
+    }
+  }
+
   withTransaction(db, () => {
     // 1. Seed Users (RBAC)
     const insertUser = db.prepare(
@@ -1094,9 +1332,9 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       { id: 'player_vansh', name: 'Vansh', ign: 'OG VANSH', avatar: '/assets/aistudio/Vansh_5f974b7b.jpeg', tier: 'PRO', base: 10 * CR, finalPrice: 10 * CR, method: 'AUTO_SOLD_BASE_PRICE', team: 'ace', role: 'DRAFTED' },
       { id: 'player_prashanth', name: 'Prashanth', ign: 'Daddy Prashu', avatar: '/assets/aistudio/Prashu_7963a921.jpeg', tier: 'UNDERGODS', base: 5 * CR, finalPrice: 7 * CR, method: 'NORMAL_SOLD', team: 'ace', role: 'DRAFTED' },
       { id: 'player_sreekar', name: 'Sreekar', ign: 'Shadryx Playz', avatar: '/assets/aistudio/WhatsApp_Image_2026-12-13_at_11.35.13_PM_2ead9b30.jpeg', tier: 'ELITE', base: 20 * CR, finalPrice: 20 * CR, method: 'AUTO_SOLD_BASE_PRICE', team: 'ace', role: 'DRAFTED' },
-      { id: 'player_arpit', name: 'Arpit', ign: 'TAxUNB10', avatar: '/assets/aistudio/Arpit_1c70a85f.jpeg', tier: 'CAPTAIN', base: 15 * CR, finalPrice: 0, method: null, team: 'ace', role: 'CAPTAIN' },
+      { id: 'player_arpit', name: 'Arpit', ign: 'TAxUNB10', avatar: '/assets/aistudio/Arpit_1c70a85f.jpeg', tier: 'UNDERGODS', base: 5 * CR, finalPrice: 0, method: null, team: 'ace', role: 'CAPTAIN' },
       { id: 'player_sai', name: 'Sai', ign: 'TAxKaBooM', avatar: '/assets/aistudio/Sai_3c009faf.jpeg', tier: 'PRO', base: 15 * CR, finalPrice: 15 * CR, method: 'AUTO_SOLD_BASE_PRICE', team: 'ace', role: 'DRAFTED' },
-      { id: 'player_ajay', name: 'Ajay', ign: 'TAxAjuu', avatar: '/assets/aistudio/Ajay_1b1dcda7.jpeg', tier: 'CAPTAIN', base: 15 * CR, finalPrice: 0, method: null, team: 'intrepid', role: 'CAPTAIN' },
+      { id: 'player_ajay', name: 'Ajay', ign: 'TAxAjuu', avatar: '/assets/aistudio/Ajay_1b1dcda7.jpeg', tier: 'UNDERGODS', base: 5 * CR, finalPrice: 0, method: null, team: 'intrepid', role: 'CAPTAIN' },
       { id: 'player_ankur', name: 'Ankur', ign: 'TAxAnKuR', avatar: '/assets/aistudio/Ankur_79b78d4c.jpeg', tier: 'ELITE', base: 25 * CR, finalPrice: 44 * CR, method: 'NORMAL_SOLD', team: 'intrepid', role: 'DRAFTED' },
       { id: 'player_manish', name: 'Manish', ign: 'Daddy Manish', avatar: '/assets/aistudio/Manish_a2dabca9.jpeg', tier: 'UNDERGODS', base: 8 * CR, finalPrice: 17 * CR, method: 'NORMAL_SOLD', team: 'intrepid', role: 'DRAFTED' },
       { id: 'player_harsh', name: 'Harsh', ign: 'CoolharshOP', avatar: '/assets/aistudio/Harsh_15613f05.jpeg', tier: 'PRO', base: 10 * CR, finalPrice: 22 * CR, method: 'NORMAL_SOLD', team: 'intrepid', role: 'DRAFTED' },
@@ -1289,6 +1527,26 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       actorName: 'Season 1 Seed Closure & Season 2 Prep',
       now: '2026-12-15T20:05:00.000Z',
     });
+    applySeason2EconomyOverhaul(db, {
+      actorUserId: 'system',
+      actorName: 'Season 2 Economy Seed Overhaul (Sqrt Compression + ₹70 Cr Purse)',
+      now: '2026-12-16T00:00:00.000Z',
+    });
+    assignSeason2OfficialCaptainsAndUnlockAuction(db, {
+      actorUserId: 'system',
+      actorName: 'Official Season 2 Captains Seeded (Sai [ACE], Deepak [INTREPID])',
+      now: '2026-12-16T08:55:00.000Z',
+    });
+    reconcileSeason2AuctionFromScreenshots(db, {
+      actorUserId: 'system',
+      actorName: 'Official Season 2 Auction Screenshot Reconciliation (₹108.49 Cr, 8/8 Sold)',
+      now: '2026-12-16T09:38:14.000Z',
+    });
+    applySeason2Match1Result(db, {
+      actorUserId: 'system',
+      actorName: 'Official Season 2 Match 1 Seed (Team Ace 1–0, 49–47 Elims)',
+      now: '2026-12-23T09:50:00.000Z',
+    });
 
     // Historical initial valuation anchor check already synchronized by closeSeasonOneAndPrepareSeasonTwo; skip duplicate pre-closure loop
     if (false) {
@@ -1367,6 +1625,7 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     avatar: r.avatar,
     tierLabel: r.tier_label,
     initialBasePriceInr: r.initial_base_price_inr,
+    season1FinalMarketInr: r.season1_final_market_inr ?? null,
     currentBasePriceInr: r.current_base_price_inr,
     activeTeamId: r.active_team_id ?? null,
     rosterStatus: r.roster_status ?? 'FREE_AGENT',
@@ -1648,6 +1907,30 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     createdAt: r.created_at,
   }));
 
+  const hasConvTable = Boolean(
+    db
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'auction_opening_conversions'`)
+      .get()
+  );
+  const season2Conversions: Season2OpeningConversionRecord[] = hasConvTable
+    ? (
+        db
+          .prepare(`SELECT * FROM auction_opening_conversions ORDER BY compressed_opening_inr DESC`)
+          .all() as any[]
+      ).map((r) => ({
+        id: r.id,
+        tournamentId: r.tournament_id,
+        playerId: r.player_id,
+        formulaVersion: r.formula_version,
+        sourceMarketPriceInr: r.source_market_price_inr,
+        medianMarketPriceInr: r.median_market_price_inr,
+        unroundedCompressedInr: r.unrounded_compressed_inr,
+        compressedOpeningInr: r.compressed_opening_inr,
+        assignedTier: r.assigned_tier,
+        createdAt: r.created_at,
+      }))
+    : [];
+
   const snapshot: LeagueSnapshot = {
     backendConnected,
     serverTime: new Date().toISOString(),
@@ -1665,6 +1948,7 @@ export function getLeagueSnapshot(db: DatabaseSync, backendConnected = true): Le
     rosters,
     matches,
     valuations,
+    season2Conversions,
     auditLogs,
   };
 

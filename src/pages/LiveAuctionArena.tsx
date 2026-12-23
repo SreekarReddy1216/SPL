@@ -3,10 +3,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   GLOBAL_BID_INCREMENTS_INR,
   formatINR,
-  getTierFullLabel,
 } from '../config/tournamentConfig';
+import { getSeason2TierMeta } from '../engine/season2Economy';
 import {
   computeFinancialSnapshot,
+  computeTeamLiveBudgetIntelligence,
   evaluateForceBuy,
   getNextValidBid,
   getPurchaseMethodLabel,
@@ -14,6 +15,7 @@ import {
   isOneTeamFull,
   validateBid,
 } from '../engine/auctionEngine';
+import type { AuctionPlayerProfile } from '../engine/auctionProfileEngine';
 import { CelebrationBurst } from '../components/CelebrationBurst';
 import { PlayerIntroReveal } from '../components/PlayerIntroReveal';
 import { ResilientImage } from '../components/ResilientImage';
@@ -35,6 +37,7 @@ import type {
 
 interface LiveAuctionArenaProps {
   state: AuctionState;
+  lobbyProfiles?: AuctionPlayerProfile[];
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -67,6 +70,7 @@ function getPurseBarColor(pctLeft: number): { bar: string; label: string; text: 
 
 export function LiveAuctionArena({
   state,
+  lobbyProfiles,
   canUndo,
   canRedo,
   onUndo,
@@ -126,8 +130,16 @@ export function LiveAuctionArena({
   const squadCap = slotsPerTeam + (state.config.captainSeparate ? 1 : 0);
   const soldCount = state.players.filter((p) => p.status === 'SOLD').length;
   const activePlayer = state.players.find((p) => p.id === state.activePlayerId) ?? null;
+  const activeProfile = activePlayer
+    ? lobbyProfiles?.find((p) => p.player.id === activePlayer.id) ?? null
+    : null;
   const alpha = state.teams.alpha;
   const bravo = state.teams.bravo;
+  const captainsConfigured =
+    alpha.captain !== 'TBD' &&
+    alpha.captain !== 'TO BE SELECTED' &&
+    bravo.captain !== 'TBD' &&
+    bravo.captain !== 'TO BE SELECTED';
   const fullCheck = isOneTeamFull(state);
 
   const isActiveBidding = state.status === 'ACTIVE_BIDDING' && activePlayer !== null;
@@ -371,7 +383,7 @@ export function LiveAuctionArena({
                   <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
                     {p.soldPrice ? formatINR(p.soldPrice) : ''}
                   </span>
-                  {state.adminEditUnlocked && (
+                  {state.adminEditUnlocked && state.status !== 'COMPLETED' && (
                     <button
                       type="button"
                       onClick={() => onReleasePlayer(p.id)}
@@ -517,6 +529,31 @@ export function LiveAuctionArena({
                 Slots Left: <strong className="text-on-surface">{remainingSlots}</strong>
               </span>
             </div>
+
+            {(() => {
+              const intel = computeTeamLiveBudgetIntelligence(state, teamId);
+              return (
+                <div className="border-t border-outline pt-1.5 font-mono text-[11px] tabular-nums space-y-1">
+                  <div className="flex items-center justify-between text-on-surface-muted">
+                    <span>Avg / Open Slot</span>
+                    <strong className="text-emerald-300">
+                      {remainingSlots > 0 ? formatINR(intel.avgBudgetPerRemainingSlot) : 'Squad Full'}
+                    </strong>
+                  </div>
+                  {isActiveBidding && remainingSlots > 0 && state.highestBidder !== teamId && (
+                    <div className="flex items-center justify-between text-on-surface-muted">
+                      <span>Projected Spend (Bid)</span>
+                      <strong className="text-on-surface">{formatINR(intel.projectedSpendingAfterBid)}</strong>
+                    </div>
+                  )}
+                  {intel.budgetWarning && (
+                    <div className="rounded-sm border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                      {intel.budgetWarning}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {isLeading && (
               <div className="flex items-center justify-between text-gold font-mono text-mono-sm tabular-nums border-t border-outline pt-1">
@@ -703,10 +740,10 @@ export function LiveAuctionArena({
           </button>
           <motion.button
             type="button"
-            disabled={!canUndo || Boolean(coinFlipAnim)}
-            whileTap={canUndo ? { scale: 0.95 } : undefined}
+            disabled={!canUndo || Boolean(coinFlipAnim) || state.status === 'COMPLETED'}
+            whileTap={canUndo && state.status !== 'COMPLETED' ? { scale: 0.95 } : undefined}
             onClick={onUndo}
-            title="Undo most recent action (Ctrl+Z)"
+            title={state.status === 'COMPLETED' ? 'Auction finalized — read-only' : 'Undo most recent action (Ctrl+Z)'}
             className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs bg-surface-card border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface hover:border-primary disabled:opacity-35 disabled:cursor-not-allowed transition-colors duration-state-change whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-body-lg">undo</span>
@@ -714,10 +751,10 @@ export function LiveAuctionArena({
           </motion.button>
           <motion.button
             type="button"
-            disabled={!canRedo || Boolean(coinFlipAnim)}
-            whileTap={canRedo ? { scale: 0.95 } : undefined}
+            disabled={!canRedo || Boolean(coinFlipAnim) || state.status === 'COMPLETED'}
+            whileTap={canRedo && state.status !== 'COMPLETED' ? { scale: 0.95 } : undefined}
             onClick={onRedo}
-            title="Redo last undone action (Ctrl+Y)"
+            title={state.status === 'COMPLETED' ? 'Auction finalized — read-only' : 'Redo last undone action (Ctrl+Y)'}
             className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs bg-surface-card border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface hover:border-primary disabled:opacity-35 disabled:cursor-not-allowed transition-colors duration-state-change whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-body-lg">redo</span>
@@ -725,11 +762,11 @@ export function LiveAuctionArena({
           </motion.button>
           <motion.button
             type="button"
-            disabled={Boolean(coinFlipAnim)}
-            whileTap={{ scale: 0.95 }}
+            disabled={Boolean(coinFlipAnim) || state.status === 'COMPLETED'}
+            whileTap={state.status !== 'COMPLETED' ? { scale: 0.95 } : undefined}
             onClick={onOpenReset}
-            title="Reset auction (requires confirmation)"
-            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs bg-surface-card border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface-muted hover:text-on-secondary hover:bg-secondary hover:border-secondary transition-colors duration-state-change whitespace-nowrap"
+            title={state.status === 'COMPLETED' ? 'Auction finalized — read-only' : 'Reset auction (requires confirmation)'}
+            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs bg-surface-card border border-outline-strong rounded-sm font-label text-label-sm uppercase text-on-surface-muted hover:text-on-secondary hover:bg-secondary hover:border-secondary disabled:opacity-35 disabled:cursor-not-allowed transition-colors duration-state-change whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-body-lg">restart_alt</span>
             <span>Reset</span>
@@ -840,6 +877,10 @@ export function LiveAuctionArena({
                         AUTO-ASSIGN REMAINING TO {state.teams[fullCheck.openTeamId].name.toUpperCase()} (1× BASE)
                       </span>
                     </motion.button>
+                  ) : !captainsConfigured ? (
+                    <div className="rounded-sm border border-gold/40 bg-gold-container/25 px-4 py-3 font-mono text-xs text-amber-200">
+                      Auction Inactive — Both Season 2 team captains must be officially selected before drawing or bidding begins.
+                    </div>
                   ) : (
                     <>
                       <motion.button
@@ -886,7 +927,7 @@ export function LiveAuctionArena({
                   {activePlayer.name}
                 </h1>
                 <p className="font-mono text-mono-md text-primary tabular-nums">
-                  {getTierFullLabel(activePlayer.tier)} • Base {formatINR(activePlayer.basePrice)} • 2× Force {formatINR(activePlayer.basePrice * 2)}
+                  {getSeason2TierMeta(activePlayer.tierLabel).displayLabel} • Base {formatINR(activePlayer.basePrice)} • 2× Force {formatINR(activePlayer.basePrice * 2)}
                 </p>
                 <button
                   type="button"
@@ -909,14 +950,10 @@ export function LiveAuctionArena({
                   <div className="flex items-center gap-gutter-sm">
                     <span
                       className={`px-gutter-sm py-gutter-xs rounded-sm border font-label text-label-sm uppercase ${
-                        activePlayer.tier === 1
-                          ? 'bg-gold-container text-on-gold-container border-gold'
-                          : activePlayer.tier === 2
-                            ? 'bg-silver-container text-on-silver-container border-silver'
-                            : 'bg-bronze-container text-on-bronze-container border-bronze'
+                        getSeason2TierMeta(activePlayer.tierLabel).badgeClasses
                       }`}
                     >
-                      {getTierFullLabel(activePlayer.tier)}
+                      {getSeason2TierMeta(activePlayer.tierLabel).displayLabel}
                     </span>
                     <span className="px-gutter-sm py-gutter-xs rounded-sm bg-primary text-on-primary font-label text-label-sm uppercase">
                       ACTIVE BIDDING
@@ -963,6 +1000,32 @@ export function LiveAuctionArena({
                         Next Bid: <strong>{formatINR(nextBid)}</strong>
                       </span>
                     </div>
+                    {activeProfile && (
+                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-sm border border-outline bg-surface-secondary px-2.5 py-2 font-mono text-[11px] tabular-nums text-left">
+                        <div>
+                          <div className="text-[9px] text-on-surface-muted">IGN / FREE AGENT</div>
+                          <div className="font-bold text-on-surface truncate">{activeProfile.player.ign}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-on-surface-muted">RATING / RANK</div>
+                          <div className="font-bold text-gold">
+                            {activeProfile.ratings.overallRating}/100 (#{activeProfile.rankings.overallCareerRank})
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-on-surface-muted">ELIMS / KPM / MVP</div>
+                          <div className="font-bold text-on-surface">
+                            {activeProfile.careerStats.totalElims ?? 0}E • {activeProfile.careerStats.kpm ?? 'N/A'} • {activeProfile.careerStats.matchMvps}MVP
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-on-surface-muted">S1 MKT → S2 BASE</div>
+                          <div className="font-bold text-emerald-300">
+                            {formatINR(activeProfile.valuation.season2OpeningBaseInr)}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1969,11 +2032,13 @@ export function LiveAuctionArena({
       <PlayerIntroReveal
         open={Boolean(activePlayer && introModalPlayerId === activePlayer.id)}
         player={activePlayer}
+        profile={activeProfile}
         playerRank={
           activePlayer ? state.players.findIndex((p) => p.id === activePlayer.id) + 1 : 1
         }
         totalPlayers={totalPlayers}
         remainingPoolCount={state.players.filter((p) => p.status === 'AVAILABLE').length}
+        auctionStatusLabel={state.isPaused ? 'PAUSED' : state.status.replace(/_/g, ' ')}
         soundSettings={state.soundSettings}
         primaryButtonLabel="START BIDDING"
         onEnterAuction={() => setIntroModalPlayerId(null)}

@@ -46,6 +46,33 @@ export function formatCroresShort(inr: number | null | undefined): string {
   return Number.isInteger(cr) ? `₹${cr} Cr` : `₹${cr.toFixed(2).replace(/\.00$/, '')} Cr`;
 }
 
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+export function formatTournamentDate(dateStr: string | null | undefined): string {
+  if (!dateStr || dateStr === 'TBD') return 'TBD';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return dateStr;
+  const year = Number(m[1]);
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const monthName = MONTH_NAMES[monthIdx];
+  if (!monthName) return dateStr;
+  return `${day} ${monthName} ${year}`;
+}
+
 export function computePlayerValueAnalytics(
   snapshot: LeagueSnapshot,
   tournamentId: string
@@ -73,6 +100,8 @@ export function computePlayerValueAnalytics(
     let previousTournamentBasePriceInr: number | null = null;
     for (let i = priorTourIds.length - 1; i >= 0; i--) {
       const prevTourId = priorTourIds[i];
+      const prevTour = snapshot.tournaments.find((t) => t.id === prevTourId);
+      if (prevTour?.status === 'UPCOMING') continue;
       const prevRoster = snapshot.rosters.find(
         (r) => r.tournamentId === prevTourId && r.playerId === player.id
       );
@@ -112,22 +141,6 @@ export function computePlayerValueAnalytics(
     const auctionBasePriceInr =
       roster?.auctionBasePriceInr ?? lot?.basePriceInr ?? player.initialBasePriceInr;
 
-    // Separate purchase price vs current valuation clearly
-    const valuationDeltaInr =
-      actualPurchasePriceInr !== null
-        ? player.currentBasePriceInr - actualPurchasePriceInr
-        : null;
-    const valuationDeltaPct =
-      actualPurchasePriceInr !== null && actualPurchasePriceInr > 0 && valuationDeltaInr !== null
-        ? Number(((valuationDeltaInr / actualPurchasePriceInr) * 100).toFixed(1))
-        : null;
-
-    const marketDeltaFromInitialInr = player.currentBasePriceInr - player.initialBasePriceInr;
-    const marketDeltaFromInitialPct =
-      player.initialBasePriceInr > 0
-        ? Number(((marketDeltaFromInitialInr / player.initialBasePriceInr) * 100).toFixed(1))
-        : 0;
-
     const playerTourVals = snapshot.valuations.filter(
       (v) => v.playerId === player.id && v.tournamentId === tournamentId
     );
@@ -135,15 +148,43 @@ export function computePlayerValueAnalytics(
     const holdValuationCount = playerTourVals.filter((v) => v.status === 'HOLD').length;
     const latestApproved = playerTourVals.find((v) => v.status === 'APPROVED');
     const latestAny = playerTourVals[0];
+
+    const tournamentObj = snapshot.tournaments.find((t) => t.id === tournamentId);
+    const tournamentMarketValueInr =
+      latestApproved
+        ? latestApproved.finalBasePriceInr ?? latestApproved.suggestedBasePriceInr
+        : actualPurchasePriceInr !== null && actualPurchasePriceInr > 0
+          ? actualPurchasePriceInr
+          : tournamentObj?.status === 'UPCOMING'
+            ? roster?.auctionBasePriceInr ?? lot?.basePriceInr ?? player.currentBasePriceInr
+            : tournamentId === 'tour_spl_s1' && player.season1FinalMarketInr
+              ? player.season1FinalMarketInr
+              : player.currentBasePriceInr;
+
+    const valuationDeltaInr =
+      actualPurchasePriceInr !== null
+        ? tournamentMarketValueInr - actualPurchasePriceInr
+        : null;
+    const valuationDeltaPct =
+      actualPurchasePriceInr !== null && actualPurchasePriceInr > 0 && valuationDeltaInr !== null
+        ? Number(((valuationDeltaInr / actualPurchasePriceInr) * 100).toFixed(1))
+        : null;
+
+    const marketDeltaFromInitialInr = tournamentMarketValueInr - auctionBasePriceInr;
+    const marketDeltaFromInitialPct =
+      auctionBasePriceInr > 0
+        ? Number(((marketDeltaFromInitialInr / auctionBasePriceInr) * 100).toFixed(1))
+        : 0;
+
     const anchorForTrend =
       latestApproved?.oldBasePriceInr ??
       actualPurchasePriceInr ??
       auctionBasePriceInr;
     const trendDirection =
       latestApproved?.trendDirection ??
-      (anchorForTrend > 0 && player.currentBasePriceInr > anchorForTrend
+      (anchorForTrend > 0 && tournamentMarketValueInr > anchorForTrend
         ? 'RISING'
-        : anchorForTrend > 0 && player.currentBasePriceInr < anchorForTrend
+        : anchorForTrend > 0 && tournamentMarketValueInr < anchorForTrend
           ? 'FALLING'
           : 'STABLE');
     const performanceScore =
@@ -152,7 +193,10 @@ export function computePlayerValueAnalytics(
       (latestAny ? Math.round(latestAny.performanceIndex * 100) : null);
 
     return {
-      player,
+      player: {
+        ...player,
+        currentBasePriceInr: tournamentMarketValueInr,
+      },
       tournamentId,
       teamId: roster?.teamId ?? null,
       teamName: roster ? teamById.get(roster.teamId)?.name ?? null : null,
@@ -160,7 +204,7 @@ export function computePlayerValueAnalytics(
       previousTournamentBasePriceInr,
       auctionBasePriceInr,
       actualPurchasePriceInr,
-      currentBasePriceInr: player.currentBasePriceInr,
+      currentBasePriceInr: tournamentMarketValueInr,
       matchesPlayed: perfs.length,
       totalEliminations: elims.length > 0 ? elims.reduce((a, b) => a + b, 0) : null,
       totalDamageDealt: dmgs.length > 0 ? dmgs.reduce((a, b) => a + b, 0) : null,
@@ -201,8 +245,8 @@ export function computeTeamValueAnalytics(
 
     // Combined current market valuation of drafted players (matching money spent on drafted players)
     const draftedValuation = draftedRows.reduce((acc, r) => {
-      const p = snapshot.players.find((x) => x.id === r.playerId);
-      return acc + (p?.currentBasePriceInr ?? r.auctionBasePriceInr);
+      const pa = playerAnalytics.find((x) => x.player.id === r.playerId);
+      return acc + (pa?.currentBasePriceInr ?? r.auctionBasePriceInr);
     }, 0);
 
     const squadValueDeltaInr = draftedValuation - tt.spentInr;
@@ -427,7 +471,15 @@ export function computeTournamentLeaderboard(
           : soldLot?.status === 'SOLD' && soldLot.purchasePriceInr && soldLot.purchasePriceInr > 0
             ? soldLot.purchasePriceInr
             : null;
-      const currentMarketInr = player.currentBasePriceInr;
+      const currentMarketInr =
+        tournamentId === 'tour_spl_s1'
+          ? latestApprovedVal?.finalBasePriceInr ??
+            latestApprovedVal?.suggestedBasePriceInr ??
+            player.season1FinalMarketInr ??
+            player.currentBasePriceInr
+          : tournamentId === 'tour_spl_s2'
+            ? soldLot?.basePriceInr ?? player.currentBasePriceInr
+            : player.currentBasePriceInr;
       const anchorInr =
         latestApprovedVal?.oldBasePriceInr ?? auctionPriceInr ?? basePriceInr;
       const marketDeltaPct =
@@ -553,18 +605,26 @@ export function computeCanonicalFinancialSummary(
     }
   }
 
-  const tierLabels: ('ELITE' | 'PRO' | 'UNDERGODS')[] = ['ELITE', 'PRO', 'UNDERGODS'];
+  const isLegacyS1 = tournamentId === 'tour_spl_s1';
+  const tierLabels = isLegacyS1
+    ? (['ELITE', 'PRO', 'UNDERGODS'] as const)
+    : (['ELITE', 'DIAMOND', 'PLATINUM', 'GOLD', 'BRONZE'] as const);
   const tierBreakdown = tierLabels.map((tierLabel) => {
     const lotsInTier = lots.filter((l) => {
-      const p = playerById.get(l.playerId);
-      const resolvedTier =
-        p?.tierLabel === 'ELITE' || p?.tierLabel === 'PRO' || p?.tierLabel === 'UNDERGODS'
-          ? p.tierLabel
-          : l.basePriceInr >= 200_000_000
+      if (isLegacyS1) {
+        const legacyTier =
+          l.basePriceInr >= 200_000_000
             ? 'ELITE'
             : l.basePriceInr >= 100_000_000
               ? 'PRO'
               : 'UNDERGODS';
+        return legacyTier === tierLabel;
+      }
+      const p = playerById.get(l.playerId);
+      const conv = snapshot.season2Conversions?.find(
+        (c) => c.tournamentId === tournamentId && c.playerId === l.playerId
+      );
+      const resolvedTier = conv?.assignedTier ?? p?.tierLabel ?? 'BRONZE';
       return resolvedTier === tierLabel;
     });
     const soldInTier = lotsInTier.filter((l) => l.status === 'SOLD');

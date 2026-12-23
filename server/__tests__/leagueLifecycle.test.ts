@@ -20,11 +20,23 @@ import {
   exportValuationHistoryCSV,
   getCanonicalTournamentComputed,
 } from '../../src/engine/leagueAnalytics';
+import { buildAuctionLobbyProfiles } from '../../src/engine/auctionProfileEngine';
+import {
+  classifySeason2Tier,
+  computePoolMedianInr,
+  computeSeason2EconomyConversion,
+  computeSqrtCompressedPriceInr,
+  SEASON_2_FORMULA_VERSION,
+  SEASON_2_PURSE_PER_TEAM_INR,
+  SEASON_2_TOTAL_PURSE_INR,
+} from '../../src/engine/season2Economy';
+import { computeTeamLiveBudgetIntelligence, validateBid } from '../../src/engine/auctionEngine';
 import { leagueSnapshotToGameAnalyticsState } from '../../src/services/leagueApi';
 import type { LeagueSnapshot } from '../../src/types/league';
 import { createLeagueDatabase } from '../db';
 import {
   applySeason1Match4Result,
+  applySeason2EconomyOverhaul,
   closeSeasonOneAndPrepareSeasonTwo,
   deduplicateScreenshotRows,
   finalizeSeason1Match5AndChampionship,
@@ -177,7 +189,7 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const aceRoi = s1TeamRoi.find((t) => t.team.id === 'ace')!;
     assert.equal(aceRoi.totalSpentInr, 52 * CR); // 20 + 15 + 10 + 7 = 52 Cr (screenshot-verified)
     const expectedAceCurVal = ['player_sreekar', 'player_sai', 'player_vansh', 'player_prashanth']
-      .map((pid) => afterValSnap.players.find((p) => p.id === pid)!.currentBasePriceInr)
+      .map((pid) => s1ValueItems.find((i) => i.player.id === pid)!.currentBasePriceInr)
       .reduce((a, b) => a + b, 0);
     assert.equal(aceRoi.combinedCurrentValuationInr, expectedAceCurVal);
     assert.equal(aceRoi.squadValueDeltaInr, expectedAceCurVal - 52 * CR);
@@ -343,9 +355,9 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     assert.equal(s2Lb[0].totalEliminations, 14);
 
     const centralSreekar = computeCentralPlayerProfile(finalSnap, 'player_sreekar')!;
-    assert.equal(centralSreekar.totalTournaments, 2);
-    assert.equal(centralSreekar.rosters.length, 2);
-    assert.equal(centralSreekar.totalMvps, 4); // S1 (M1+M3+M4) + S2 M1
+    assert.equal(centralSreekar.totalTournaments, 3);
+    assert.equal(centralSreekar.rosters.length, 3);
+    assert.equal(centralSreekar.totalMvps, 4); // S1 (M1+M3+M4) + test S2 M1
 
     // Verify Season 1 historical match & roster totals are 100% untouched!
     const finalS1Lb = computeTournamentLeaderboard(finalSnap, 'tour_spl_s1', 'eliminations');
@@ -378,7 +390,11 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     assert.match(exportTeamInvestmentCSV(finalSnap, 'tour_spl_s1'), /TEAM ACE/);
     assert.match(
       exportMarketAndRoiCSV(finalSnap, 'tour_spl_s1'),
-      new RegExp(`Sreekar.*200000000,${s2SreekarVal.finalBasePriceInr}`)
+      /Sreekar.*200000000,250000000/
+    );
+    assert.match(
+      exportMarketAndRoiCSV(finalSnap, s2Id),
+      new RegExp(`Sreekar.*250000000,300000000,${s2SreekarVal.finalBasePriceInr}`)
     );
 
     // 7. Database Integrity, Checksummed Backup & Atomic Restore Recovery
@@ -388,20 +404,20 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const viewerBackup = await reqJson(baseUrl, '/api/admin/db/backup', { token: viewerToken });
     assert.equal(viewerBackup.status, 403);
 
-    // Admin integrity check passes cleanly (schema v14, 0 FK violations)
+    // Admin integrity check passes cleanly (schema v20, 0 FK violations)
     const intRes = await reqJson(baseUrl, '/api/admin/db/integrity', { token });
     assert.equal(intRes.status, 200);
     assert.equal(intRes.json.healthy, true);
-    assert.equal(intRes.json.schemaVersion, 14);
+    assert.equal(intRes.json.schemaVersion, 20);
     assert.equal(intRes.json.foreignKeyViolations, 0);
-    assert.equal(intRes.json.migrations.length, 14);
+    assert.equal(intRes.json.migrations.length, 20);
 
     // Export verified checksummed backup of Season 1 + Season 2 + Test Season state
     const backupRes = await reqJson(baseUrl, '/api/admin/db/backup', { token });
     assert.equal(backupRes.status, 200);
     const backupBundle = backupRes.json;
     assert.equal(backupBundle.backupFormatVersion, 1);
-    assert.equal(backupBundle.schemaVersion, 14);
+    assert.equal(backupBundle.schemaVersion, 20);
     assert.equal(backupBundle.counts.tournaments, 3);
 
     // Create a post-backup Season 3 tournament so restore clearly rolls state back cleanly
@@ -496,8 +512,8 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
       body: legacyBundle,
     });
     assert.equal(legacyRestore.status, 200);
-    assert.equal(legacyRestore.json.report.schemaVersion, 14);
-    assert.equal(legacyRestore.json.report.migrations.length, 14);
+    assert.equal(legacyRestore.json.report.schemaVersion, 20);
+    assert.equal(legacyRestore.json.report.migrations.length, 20);
   } finally {
     server.close();
     db.close();
@@ -725,7 +741,9 @@ test('Automated Auto-Published Performance & Market Price Engine: Immediate Matc
     assert.equal(s1Snap.rules.matchMvpWeight, 15);
     assert.equal(s1Snap.rules.overallMvpWeight, 20);
 
-    const harshAuto = s1Snap.valuations.find((v) => v.playerId === 'player_harsh' && v.status === 'APPROVED')!;
+    const harshAuto = s1Snap.valuations.find(
+      (v) => v.tournamentId === 'tour_spl_s1' && v.playerId === 'player_harsh' && v.status === 'APPROVED'
+    )!;
     assert.ok(harshAuto);
     assert.equal(harshAuto.sourceType, 'AUTO_RECALC');
     assert.equal(harshAuto.breakdown.matchesPlayed, 5);
@@ -971,12 +989,37 @@ test('Cross-Page Canonical Consistency, Live Session Sync & Multi-Season Isolati
           (s, m) => s + (m.playerStats.find((ps) => ps.playerId === lbRow.player.id)?.eliminations ?? 0),
           0
         );
+      const s2M1Elims =
+        snap.matches
+          .filter((m) => m.tournamentId === 'tour_spl_s2' && m.status === 'COMPLETED')
+          .reduce(
+            (s, m) => s + (m.performances.find((pf) => pf.playerId === lbRow.player.id)?.eliminations ?? 0),
+            0
+          );
       assert.ok(prof);
-      assert.equal(prof.totalEliminations, lbRow.totalEliminations);
+      assert.equal(prof.totalEliminations, (lbRow.totalEliminations ?? 0) + s2M1Elims);
       assert.equal(gaPlayerElims, lbRow.totalEliminations);
       assert.equal(prof.totalMvps, lbRow.mvpCount);
       if (marketRow) {
-        assert.equal(marketRow.player.currentBasePriceInr, prof.player.currentBasePriceInr);
+        assert.equal(
+          marketRow.currentBasePriceInr,
+          prof.player.season1FinalMarketInr ?? prof.player.currentBasePriceInr
+        );
+        const s2MarketRow = computePlayerValueAnalytics(snap, 'tour_spl_s2').find(
+          (p) => p.player.id === lbRow.player.id
+        );
+        if (s2MarketRow) {
+          const latestS2Val = snap.valuations.find(
+            (v) =>
+              v.tournamentId === 'tour_spl_s2' &&
+              v.playerId === lbRow.player.id &&
+              v.status === 'APPROVED'
+          );
+          assert.equal(
+            s2MarketRow.currentBasePriceInr,
+            latestS2Val?.finalBasePriceInr ?? s2MarketRow.actualPurchasePriceInr ?? prof.player.currentBasePriceInr
+          );
+        }
         const rosterRow = snap.rosters.find(
           (r) => r.tournamentId === 'tour_spl_s1' && r.playerId === lbRow.player.id
         );
@@ -1348,17 +1391,24 @@ test('Purchase-Price-Anchored Valuation Lifecycle, Non-Compounding Match Re-Save
     const s1AnkurPlayer = s1.players.find((p) => p.id === 'player_ankur')!;
     const s1SreekarPlayer = s1.players.find((p) => p.id === 'player_sreekar')!;
     const s1PrashanthPlayer = s1.players.find((p) => p.id === 'player_prashanth')!;
-    assert.ok(s1AnkurPlayer.currentBasePriceInr > 25 * CR); // Above original base!
-    assert.ok(s1HarshPlayer.currentBasePriceInr > 10 * CR); // Above original base!
-    assert.ok(s1SreekarPlayer.currentBasePriceInr > 20 * CR); // Above original base!
-    assert.ok(s1PrashanthPlayer.currentBasePriceInr < 5 * CR); // Negative delta below original base!
+    assert.ok((s1AnkurPlayer.season1FinalMarketInr ?? 0) > 25 * CR); // Preserved S1 market above original base!
+    assert.ok((s1HarshPlayer.season1FinalMarketInr ?? 0) > 10 * CR); // Preserved S1 market above original base!
+    assert.ok((s1SreekarPlayer.season1FinalMarketInr ?? 0) > 20 * CR); // Preserved S1 market above original base!
+    assert.ok((s1PrashanthPlayer.season1FinalMarketInr ?? 0) < 5 * CR); // Preserved S1 market below original base!
 
-    // Retained captains also anchor from explicit original base price (15 Cr)
+    // Season 1 captains have ₹5 Cr original base + relative change% preserved in S1, and compressed into S2 tiers
+    const ajayPlayer = s1.players.find((p) => p.id === 'player_ajay')!;
+    const arpitPlayer = s1.players.find((p) => p.id === 'player_arpit')!;
+    assert.equal(ajayPlayer.tierLabel, 'GOLD');
+    assert.equal(arpitPlayer.tierLabel, 'BRONZE');
+    assert.equal(ajayPlayer.initialBasePriceInr, 5 * CR);
+    assert.equal(arpitPlayer.initialBasePriceInr, 5 * CR);
+
     const ajayVal = s1.valuations.find(
       (v) => v.tournamentId === 'tour_spl_s1' && v.playerId === 'player_ajay' && v.status === 'APPROVED'
     )!;
-    assert.equal(ajayVal.oldBasePriceInr, 15 * CR);
-    assert.ok(s1.players.find((p) => p.id === 'player_ajay')!.currentBasePriceInr < 15 * CR);
+    assert.equal(ajayVal.oldBasePriceInr, 5 * CR);
+    assert.ok((ajayPlayer.season1FinalMarketInr ?? 0) < 5 * CR);
 
     // 2. Save Match 3 in Season 1 -> anchors MUST remain 25 / 10 / 20 Cr (ZERO compounding on previous gain!)
     const login = await reqJson(baseUrl, '/api/auth/login', {
@@ -1444,7 +1494,7 @@ test('Purchase-Price-Anchored Valuation Lifecycle, Non-Compounding Match Re-Save
     // Verify 3 separate price columns on PlayerValueAnalytics for Season 2 Test before Match 1
     const s2PlayerAnalyticsPre = computePlayerValueAnalytics(s2AfterBuy, s2Id);
     const s2SreekarPre = s2PlayerAnalyticsPre.find((p) => p.player.id === 'player_sreekar')!;
-    assert.equal(s2SreekarPre.previousTournamentBasePriceInr, 20 * CR); // Season 1 opening base
+    assert.equal(s2SreekarPre.previousTournamentBasePriceInr, 170_800_000); // Previous tournament (S2) opening base
     assert.equal(s2SreekarPre.auctionBasePriceInr, s1FinalSreekarMarket); // Season 2 opening base
     assert.equal(s2SreekarPre.actualPurchasePriceInr, 32 * CR); // Season 2 winning bid
 
@@ -1836,18 +1886,28 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
     assert.equal(s1Computed.leaderboard.find((r) => r.player.id === 'player_manish')?.totalEliminations, 36);
     assert.equal(s1Computed.leaderboard.find((r) => r.player.id === 'player_sai')?.mvpCount, 1);
 
-    // 4. Verify Closure: All 10 players released as FREE AGENT, old captain history HISTORICAL, Season 2 UPCOMING & isolated
-    const reclose = closeSeasonOneAndPrepareSeasonTwo(db);
-    assert.equal(reclose.applied, true);
-    assert.equal(reclose.season2LotCount, 10);
-
+    // 4. Verify Seeded Season 1 Closure + Reconciled Official Season 2 Auction (₹108.49 Cr, 8/8 Sold)
     const closedRes = await reqJson(baseUrl, '/api/league/snapshot');
     const closedSnap = closedRes.json as LeagueSnapshot;
 
+    const expectedS2TeamByPlayer: Record<string, { team: string; role: 'CAPTAIN' | 'DRAFTED'; rosterStatus: 'CAPTAIN' | 'ASSIGNED'; paid: number }> = {
+      player_sai: { team: 'ace', role: 'CAPTAIN', rosterStatus: 'CAPTAIN', paid: 0 },
+      player_deepak: { team: 'intrepid', role: 'CAPTAIN', rosterStatus: 'CAPTAIN', paid: 0 },
+      player_sreekar: { team: 'ace', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 280_800_000 },
+      player_ankur: { team: 'intrepid', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 218_200_000 },
+      player_vansh: { team: 'intrepid', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 151_100_000 },
+      player_harsh: { team: 'ace', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 122_700_000 },
+      player_prashanth: { team: 'intrepid', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 96_000_000 },
+      player_manish: { team: 'ace', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 86_000_000 },
+      player_ajay: { team: 'intrepid', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 65_300_000 },
+      player_arpit: { team: 'ace', role: 'DRAFTED', rosterStatus: 'ASSIGNED', paid: 64_800_000 },
+    };
+
     for (const p of closedSnap.players) {
-      assert.equal(p.activeTeamId, null, `${p.name} must have null activeTeamId`);
-      assert.equal(p.rosterStatus, 'FREE_AGENT', `${p.name} must be FREE_AGENT`);
-      assert.equal(p.isActiveCaptain, false, `${p.name} must not remain active captain`);
+      const exp = expectedS2TeamByPlayer[p.id]!;
+      assert.equal(p.activeTeamId, exp.team, `${p.name} activeTeamId mismatch`);
+      assert.equal(p.rosterStatus, exp.rosterStatus, `${p.name} rosterStatus mismatch`);
+      assert.equal(p.isActiveCaptain, exp.role === 'CAPTAIN');
     }
 
     const s1CapHist = closedSnap.captainHistory.filter((c) => c.tournamentId === 'tour_spl_s1');
@@ -1857,48 +1917,398 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
       assert.ok(ch.releasedAt);
     }
 
+    // Season 1 captains verify ₹5 Cr S1 base + Season 2 compressed 5-tier classification
+    const ajayClosed = closedSnap.players.find((p) => p.id === 'player_ajay')!;
+    const arpitClosed = closedSnap.players.find((p) => p.id === 'player_arpit')!;
+    assert.equal(ajayClosed.tierLabel, 'GOLD');
+    assert.equal(arpitClosed.tierLabel, 'BRONZE');
+    assert.equal(ajayClosed.initialBasePriceInr, 5 * CR);
+    assert.equal(arpitClosed.initialBasePriceInr, 5 * CR);
+    assert.equal(ajayClosed.season1FinalMarketInr, 45_500_000);
+    assert.equal(arpitClosed.season1FinalMarketInr, 44_700_000);
+
     // Historical Season 1 rosters (10 rows) & ₹145 Cr auction lots MUST remain intact!
     assert.equal(closedSnap.rosters.filter((r) => r.tournamentId === 'tour_spl_s1').length, 10);
     assert.equal(closedSnap.auctionLots.filter((l) => l.tournamentId === 'tour_spl_s1' && l.status === 'SOLD').length, 8);
 
-    // Season 2 UPCOMING state & strict data separation
+    // Season 2 LIVE state (Team Ace 1–0 INTREPID ESPORTS after Match 1, Best of 7, ₹70 Cr/team = ₹140 Cr)
     const s2Tour = closedSnap.tournaments.find((t) => t.id === 'tour_spl_s2')!;
     assert.ok(s2Tour);
-    assert.equal(s2Tour.status, 'UPCOMING');
+    assert.equal(s2Tour.name, 'SheraaAss Premier League – Season 2');
+    assert.equal(s2Tour.startDate, '2027-01-16');
+    assert.equal(s2Tour.endDate, 'TBD');
+    assert.equal(s2Tour.format, 'Best of 7 • First to 4 Wins');
+    assert.equal(s2Tour.status, 'LIVE');
+    assert.equal(s2Tour.defaultPurseInr, SEASON_2_PURSE_PER_TEAM_INR);
+    assert.equal(s2Tour.maxDraftedPerTeam, 4);
     assert.equal(s2Tour.championTeamId, null);
     assert.equal(s2Tour.overallMvpPlayerId, null);
 
+    // Verify Season 2 IGN updates with zero duplicate players
+    assert.equal(closedSnap.players.length, 10);
+    assert.equal(closedSnap.players.find((p) => p.id === 'player_sreekar')?.ign, 'TAxDusTieFTR');
+    assert.equal(closedSnap.players.find((p) => p.id === 'player_prashanth')?.ign, 'TAxKanna3351t');
+    assert.equal(closedSnap.players.find((p) => p.id === 'player_vansh')?.ign, 'OGxVanSH');
+
     const s2Teams = closedSnap.tournamentTeams.filter((t) => t.tournamentId === 'tour_spl_s2');
     assert.equal(s2Teams.length, 2);
-    for (const tt of s2Teams) {
-      assert.equal(tt.captainPlayerId, null);
-      assert.equal(tt.spentInr, 0);
+    assert.equal(s2Teams.reduce((s, t) => s + t.budgetInr, 0), SEASON_2_TOTAL_PURSE_INR);
+    const s2AceTeam = s2Teams.find((t) => t.teamId === 'ace')!;
+    const s2IntTeam = s2Teams.find((t) => t.teamId === 'intrepid')!;
+    assert.equal(s2AceTeam.captainPlayerId, 'player_sai');
+    assert.equal(s2IntTeam.captainPlayerId, 'player_deepak');
+    assert.equal(s2AceTeam.spentInr, 554_300_000);
+    assert.equal(s2IntTeam.spentInr, 530_600_000);
+    assert.equal(s2AceTeam.budgetInr - s2AceTeam.spentInr + (s2IntTeam.budgetInr - s2IntTeam.spentInr), 315_100_000);
+
+    const s2Rosters = closedSnap.rosters.filter((r) => r.tournamentId === 'tour_spl_s2');
+    assert.equal(s2Rosters.length, 10);
+    assert.equal(s2Rosters.filter((r) => r.role === 'CAPTAIN' && r.purchasePriceInr === 0).length, 2);
+    assert.equal(s2Rosters.filter((r) => r.role === 'DRAFTED').length, 8);
+
+    const s2Matches = closedSnap.matches.filter((m) => m.tournamentId === 'tour_spl_s2');
+    assert.equal(s2Matches.length, 7);
+    const s2M1 = s2Matches.find((m) => m.matchNumber === 1)!;
+    assert.equal(s2M1.status, 'COMPLETED');
+    assert.equal(s2M1.winnerTeamId, 'ace');
+    assert.equal(s2M1.mvpPlayerIds.length, 0); // Do not assign Match MVP until officially provided
+    assert.equal(s2M1.performances.length, 10);
+    assert.equal(
+      s2M1.performances.filter((p) => p.teamId === 'ace').reduce((s, p) => s + (p.eliminations ?? 0), 0),
+      49
+    );
+    assert.equal(
+      s2M1.performances.filter((p) => p.teamId === 'intrepid').reduce((s, p) => s + (p.eliminations ?? 0), 0),
+      47
+    );
+    for (const pf of s2M1.performances) {
+      assert.equal(pf.damageDealt, null);
+      assert.equal(pf.assists, null);
+      assert.equal(pf.survivalTimeSeconds, null);
+      assert.equal(pf.timesEliminated, null);
     }
-    assert.equal(closedSnap.rosters.filter((r) => r.tournamentId === 'tour_spl_s2').length, 0);
-    assert.equal(closedSnap.matches.filter((m) => m.tournamentId === 'tour_spl_s2').length, 0);
 
     const s2Auc = closedSnap.auctions.find((a) => a.tournamentId === 'tour_spl_s2')!;
-    assert.equal(s2Auc.status, 'PENDING');
+    assert.equal(s2Auc.status, 'COMPLETED');
     const s2Lots = closedSnap.auctionLots.filter((l) => l.tournamentId === 'tour_spl_s2');
-    assert.equal(s2Lots.length, 10);
+    assert.equal(s2Lots.length, 8);
+    assert.ok(!s2Lots.some((l) => l.playerId === 'player_sai' || l.playerId === 'player_deepak'));
+    assert.equal(s2Lots.reduce((s, l) => s + (l.purchasePriceInr ?? 0), 0), 1_084_900_000);
     for (const lot of s2Lots) {
-      const pl = closedSnap.players.find((x) => x.id === lot.playerId)!;
-      assert.equal(lot.status, 'AVAILABLE');
-      assert.equal(lot.purchasePriceInr, null);
-      assert.equal(lot.winningTeamId, null);
-      assert.equal(lot.basePriceInr, pl.currentBasePriceInr);
+      const exp = expectedS2TeamByPlayer[lot.playerId]!;
+      assert.equal(lot.status, 'SOLD');
+      assert.equal(lot.purchasePriceInr, exp.paid);
+      assert.equal(lot.winningTeamId, exp.team);
     }
 
-    // Zero Season 1 stats leak into Season 2 computed leaderboards & teams
+    // Season 2 computed standings & eliminations (Team Ace 1–0 INTREPID, 49 vs 47 = 96 total, 0 MVPs)
     const s2Computed = getCanonicalTournamentComputed(closedSnap, 'tour_spl_s2');
-    assert.equal(s2Computed.seriesScore.completedMatches, 0);
-    assert.equal(s2Computed.seriesScore.totalEliminations, 0);
+    assert.equal(s2Computed.seriesScore.completedMatches, 1);
+    assert.equal(s2Computed.seriesScore.teamAWins, 1);
+    assert.equal(s2Computed.seriesScore.teamBWins, 0);
+    assert.equal(s2Computed.seriesScore.totalEliminations, 96);
+    const expectedS2M1Elims: Record<string, number> = {
+      player_sai: 15,
+      player_harsh: 5,
+      player_sreekar: 16,
+      player_arpit: 5,
+      player_manish: 8,
+      player_vansh: 13,
+      player_ankur: 13,
+      player_deepak: 13,
+      player_ajay: 5,
+      player_prashanth: 3,
+    };
     for (const row of s2Computed.leaderboard) {
-      assert.equal(row.teamName, 'Free Agent');
-      assert.equal(row.matchesPlayed, 0);
-      assert.equal(row.totalEliminations, null);
+      const exp = expectedS2TeamByPlayer[row.player.id]!;
+      assert.equal(row.teamName, exp.team === 'ace' ? 'ACE' : 'INTREPID');
+      assert.equal(row.matchesPlayed, 1);
+      assert.equal(row.totalEliminations, expectedS2M1Elims[row.player.id]);
       assert.equal(row.mvpCount, 0);
     }
+
+    // 5. Verify Season 2 Auction Lobby Profiles & Reconciled Live Session State
+    const lobbyProfiles = buildAuctionLobbyProfiles(closedSnap, 'tour_spl_s2');
+    assert.equal(lobbyProfiles.length, 10);
+    assert.equal(new Set(lobbyProfiles.map((p) => p.player.id)).size, 10);
+    assert.equal(lobbyProfiles.filter((p) => !p.isCaptainInTournament).length, 8);
+    assert.equal(lobbyProfiles.filter((p) => p.isCaptainInTournament).length, 2);
+
+    for (const p of lobbyProfiles) {
+      const exp = expectedS2TeamByPlayer[p.player.id]!;
+      const isS2Cap = exp.role === 'CAPTAIN';
+      assert.equal(p.isCaptainInTournament, isS2Cap);
+      assert.equal(p.player.rosterStatus, exp.rosterStatus);
+      assert.equal(p.lotStatus, isS2Cap ? null : 'SOLD');
+      assert.equal(p.finalSoldPriceInr, isS2Cap ? null : exp.paid);
+      assert.equal(p.currentTournamentStats.matchesPlayed, 1);
+      assert.equal(p.currentTournamentStats.totalElims, expectedS2M1Elims[p.player.id]);
+      assert.equal(p.careerStats.firstDeaths, null);
+      assert.equal(p.valuation.formulaVersion, SEASON_2_FORMULA_VERSION);
+      assert.equal(p.valuation.compressionMedianInr, 93_850_000); // Exact ₹9.385 Cr median!
+      assert.ok(
+        p.valuation.season2OpeningBaseInr > 0 &&
+          p.valuation.season2OpeningBaseInr ===
+            computeSqrtCompressedPriceInr(p.valuation.season1FinalMarketInr, 93_850_000).roundedInr,
+        `${p.player.name} S2 opening price must match sqrt(S1_Market * M)`
+      );
+      assert.ok(p.ratings.overallRating > 0 && p.ratings.overallRating <= 100);
+      assert.ok(p.rankings.overallCareerRank >= 1 && p.rankings.overallCareerRank <= 10);
+    }
+
+    const sreekarLobby = lobbyProfiles.find((p) => p.player.id === 'player_sreekar')!;
+    assert.equal(sreekarLobby.careerStats.matchesPlayed, 6);
+    assert.equal(sreekarLobby.careerStats.totalElims, 91); // 75 S1 + 16 S2 M1
+    assert.equal(sreekarLobby.careerStats.damageMatchesCount, 3); // Match 2, Match 5 & S2 Match 1 unavailable damage excluded!
+    assert.equal(sreekarLobby.careerStats.matchMvps, 3);
+    assert.equal(sreekarLobby.careerStats.overallTournamentMvps, 1);
+    assert.equal(sreekarLobby.rankings.overallCareerRank, 1);
+    assert.equal(sreekarLobby.rankings.eliminationRank, 1);
+    assert.equal(sreekarLobby.rankings.mvpRank, 1);
+    assert.equal(sreekarLobby.valuation.season1OrigBaseInr, 20 * CR);
+    assert.equal(sreekarLobby.valuation.historicalAuctionPaidInr, 20 * CR);
+    assert.equal(sreekarLobby.valuation.season1FinalMarketInr, 310_700_000); // ₹31.07 Cr preserved
+    assert.equal(sreekarLobby.valuation.season2OpeningBaseInr, 170_800_000); // ₹17.08 Cr compressed
+
+    const ajayLobby = lobbyProfiles.find((p) => p.player.id === 'player_ajay')!;
+    assert.equal(ajayLobby.player.tierLabel, 'GOLD');
+    assert.equal(ajayLobby.valuation.season1OrigBaseInr, 5 * CR);
+    assert.equal(ajayLobby.valuation.season1FinalMarketInr, 45_500_000);
+    assert.equal(ajayLobby.valuation.season2OpeningBaseInr, 65_300_000); // ₹6.53 Cr compressed
+    assert.equal(ajayLobby.valuation.historicalAuctionPaidInr, null);
+
+    // Verify live-auction endpoint reflects exact 8/8 COMPLETED Season 2 state & Tier Totals
+    const liveS2Res = await reqJson(baseUrl, '/api/tournaments/tour_spl_s2/live-auction');
+    assert.equal(liveS2Res.status, 200);
+    const s2State = liveS2Res.json.session.state;
+    assert.equal(s2State.status, 'COMPLETED');
+    assert.equal(s2State.teams.alpha.spent, 530_600_000);
+    assert.equal(s2State.teams.alpha.purse, 169_400_000);
+    assert.equal(s2State.teams.bravo.spent, 554_300_000);
+    assert.equal(s2State.teams.bravo.purse, 145_700_000);
+    const tier1 = s2State.players.filter((p: any) => p.tier === 1);
+    const tier2 = s2State.players.filter((p: any) => p.tier === 2);
+    const tier3 = s2State.players.filter((p: any) => p.tier === 3);
+    assert.equal(tier1.length, 2);
+    assert.equal(tier1.reduce((s: number, p: any) => s + (p.soldPrice ?? 0), 0), 499_000_000);
+    assert.equal(tier2.length, 5);
+    assert.equal(tier2.reduce((s: number, p: any) => s + (p.soldPrice ?? 0), 0), 521_100_000);
+    assert.equal(tier3.length, 1);
+    assert.equal(tier3.reduce((s: number, p: any) => s + (p.soldPrice ?? 0), 0), 64_800_000);
+
+    // Completed Auction MUST be strictly READ-ONLY (reject RESET, QUICK_DRAW, RELEASE_PLAYER, UNDO, /lots, /transact)
+    const login = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'SAPL@2026' },
+    });
+    for (const badPayload of [
+      { type: 'RESET' },
+      { type: 'QUICK_DRAW' },
+      { type: 'RELEASE_PLAYER', playerId: 'player_sreekar' },
+      { type: 'UNDO' },
+    ]) {
+      const lockedRes = await reqJson(baseUrl, '/api/tournaments/tour_spl_s2/live-auction/action', {
+        method: 'POST',
+        token: login.json.token,
+        body: badPayload,
+      });
+      assert.equal(lockedRes.status, 400);
+      assert.match(String(lockedRes.json.error), /read-only/i);
+    }
+
+    const lockedLotAdd = await reqJson(baseUrl, '/api/auctions/auc_spl_s2/lots', {
+      method: 'POST',
+      token: login.json.token,
+      body: { playerId: 'player_sai', basePriceInr: 100_000_000 },
+    });
+    assert.equal(lockedLotAdd.status, 400);
+    assert.match(String(lockedLotAdd.json.error), /read-only/i);
+
+    const lockedTransact = await reqJson(baseUrl, '/api/auctions/auc_spl_s2/lots/lot_s2_player_sreekar/transact', {
+      method: 'POST',
+      token: login.json.token,
+      body: { status: 'SOLD', winningTeamId: 'intrepid', purchasePriceInr: 200_000_000, allowCorrection: true },
+    });
+    assert.equal(lockedTransact.status, 400);
+    assert.match(String(lockedTransact.json.error), /read-only/i);
+
+    // Captain Readiness Guard still blocks any uncaptained open tournament from spinning
+    const uncapTour = await reqJson(baseUrl, '/api/tournaments', {
+      method: 'POST',
+      token: login.json.token,
+      body: {
+        name: 'Season 3 Test',
+        season: 'Season 3',
+        defaultPurseInr: 70 * CR,
+        teamAssignments: [
+          { teamId: 'ace', captainPlayerId: null, budgetInr: 70 * CR },
+          { teamId: 'intrepid', captainPlayerId: null, budgetInr: 70 * CR },
+        ],
+      },
+    });
+    assert.equal(uncapTour.status, 201);
+    const blockedSpin = await reqJson(baseUrl, `/api/tournaments/${uncapTour.json.tournamentId}/live-auction/action`, {
+      method: 'POST',
+      token: login.json.token,
+      body: { type: 'QUICK_DRAW' },
+    });
+    assert.equal(blockedSpin.status, 400);
+    assert.match(String(blockedSpin.json.error), /inactive until official captains/i);
+  } finally {
+    server.close();
+    db.close();
+  }
+});
+
+test('Season 2 Complete Auction Economy Overhaul: Sqrt Formula, Odd/Even Median, 5 Tiers, Idempotence, ₹70 Cr Purse & Budget Intelligence', async () => {
+  // 1-2. Odd & Even Median Calculation
+  assert.equal(computePoolMedianInr([10 * CR, 30 * CR, 20 * CR]), 20 * CR);
+  assert.equal(computePoolMedianInr([4 * CR, 8 * CR, 12 * CR, 20 * CR]), 10 * CR);
+
+  // 3-7. All 10 Season 1 Reference Prices, Relative Ordering, Compression, Rounding
+  const refInputs = [
+    { playerId: 'p1', playerName: 'Sreekar', s1FinalMarketInr: 310_700_000 },
+    { playerId: 'p2', playerName: 'Ankur', s1FinalMarketInr: 266_600_000 },
+    { playerId: 'p3', playerName: 'Sai', s1FinalMarketInr: 152_400_000 },
+    { playerId: 'p4', playerName: 'Harsh', s1FinalMarketInr: 112_400_000 },
+    { playerId: 'p5', playerName: 'Vansh', s1FinalMarketInr: 108_900_000 },
+    { playerId: 'p6', playerName: 'Manish', s1FinalMarketInr: 78_800_000 },
+    { playerId: 'p7', playerName: 'Deepak', s1FinalMarketInr: 48_300_000 },
+    { playerId: 'p8', playerName: 'Prashanth', s1FinalMarketInr: 46_400_000 },
+    { playerId: 'p9', playerName: 'Ajay', s1FinalMarketInr: 45_500_000 },
+    { playerId: 'p10', playerName: 'Arpit', s1FinalMarketInr: 44_700_000 },
+  ];
+  const conv = computeSeason2EconomyConversion(refInputs);
+  assert.equal(conv.formulaVersion, SEASON_2_FORMULA_VERSION);
+  assert.equal(conv.medianMarketPriceInr, 93_850_000); // Exact (7.88 + 10.89)/2 Cr
+
+  const expectedByName: Record<string, { openCr: number; tier: string }> = {
+    Sreekar: { openCr: 17.08, tier: 'ELITE' },
+    Ankur: { openCr: 15.82, tier: 'ELITE' },
+    Sai: { openCr: 11.96, tier: 'DIAMOND' },
+    Harsh: { openCr: 10.27, tier: 'PLATINUM' },
+    Vansh: { openCr: 10.11, tier: 'PLATINUM' },
+    Manish: { openCr: 8.6, tier: 'PLATINUM' },
+    Deepak: { openCr: 6.73, tier: 'GOLD' },
+    Prashanth: { openCr: 6.6, tier: 'GOLD' },
+    Ajay: { openCr: 6.53, tier: 'GOLD' },
+    Arpit: { openCr: 6.48, tier: 'BRONZE' },
+  };
+
+  for (const row of conv.conversions) {
+    const exp = expectedByName[row.playerName];
+    assert.equal(row.compressedOpeningCr, exp.openCr, `${row.playerName} S2 compressed price mismatch`);
+    assert.equal(classifySeason2Tier(row.compressedOpeningInr), exp.tier, `${row.playerName} tier mismatch`);
+    assert.ok(row.compressedOpeningInr > 0);
+  }
+
+  // Relative order preserved strictly & gap compressed cleanly
+  for (let i = 0; i < conv.conversions.length - 1; i++) {
+    assert.ok(conv.conversions[i].compressedOpeningInr > conv.conversions[i + 1].compressedOpeningInr);
+  }
+  const oldSpread = 31.07 - 4.47;
+  const newSpread = conv.conversions[0].compressedOpeningCr - conv.conversions[9].compressedOpeningCr;
+  assert.ok(newSpread < oldSpread, 'Compression must shrink max-min spread');
+  assert.ok(conv.conversions[9].deltaVsS1MarketPct > 0, 'Lower-valued player must gain relatively');
+  assert.ok(conv.conversions[0].compressedOpeningInr > conv.conversions[9].compressedOpeningInr, 'Top player retains premium');
+
+  // 8-17. Database idempotence, ₹70 Cr purse, live budget intelligence, and bid guards
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sapl-s2-econ-'));
+  const dbPath = path.join(tmpDir, 'test.sqlite');
+  const db = createLeagueDatabase(dbPath);
+  const { app } = await import('../routes').then((m) => ({ app: m.createApp(db) }));
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const baseUrl = `http://127.0.0.1:${(server.address() as any).port}`;
+
+  try {
+    // Run overhaul repeatedly -> prices must NOT change on re-runs!
+    const rerun1 = applySeason2EconomyOverhaul(db);
+    const rerun2 = applySeason2EconomyOverhaul(db);
+    assert.equal(rerun1.alreadyConverted, true);
+    assert.equal(rerun2.alreadyConverted, true);
+
+    const res = await reqJson(baseUrl, '/api/league/snapshot');
+    const snap = res.json as LeagueSnapshot;
+    const s2Sreekar = snap.players.find((p) => p.id === 'player_sreekar')!;
+    assert.equal(s2Sreekar.season1FinalMarketInr, 310_700_000); // S1 preserved
+    const s2SreekarConv = snap.season2Conversions?.find((c) => c.playerId === 'player_sreekar');
+    assert.equal(s2SreekarConv?.compressedOpeningInr, 170_800_000); // S2 sqrt opening price unchanged on rerun
+
+    // Verify Season 1 lots & ₹145 Cr spend untouched
+    assert.equal(
+      snap.auctionLots
+        .filter((l) => l.tournamentId === 'tour_spl_s1' && l.status === 'SOLD')
+        .reduce((s, l) => s + (l.purchasePriceInr ?? 0), 0),
+      145 * CR
+    );
+
+    // Assign Season 2 captains & verify 2 Captains + 8 Available Draft Lots at ₹70 Cr each
+    const login = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'SAPL@2026' },
+    });
+    const token = login.json.token;
+
+    const simTourRes = await reqJson(baseUrl, '/api/tournaments', {
+      method: 'POST',
+      token,
+      body: {
+        name: 'Season 3 Economy Simulation',
+        season: 'Season 3',
+        defaultPurseInr: 70 * CR,
+        maxDraftedPerTeam: 4,
+      },
+    });
+    assert.equal(simTourRes.status, 201);
+    const simTourId = simTourRes.json.tournamentId as string;
+
+    const capAce = await reqJson(baseUrl, `/api/tournaments/${simTourId}/captains`, {
+      method: 'POST',
+      token,
+      body: { teamId: 'ace', playerId: 'player_arpit', reason: 'Sim Captain ACE' },
+    });
+    assert.equal(capAce.status, 200);
+    const capInt = await reqJson(baseUrl, `/api/tournaments/${simTourId}/captains`, {
+      method: 'POST',
+      token,
+      body: { teamId: 'intrepid', playerId: 'player_ajay', reason: 'Sim Captain INTREPID' },
+    });
+    assert.equal(capInt.status, 200);
+
+    const liveRes = await reqJson(baseUrl, `/api/tournaments/${simTourId}/live-auction`);
+    const liveSession = liveRes.json.session;
+    const liveState = liveSession.state;
+    assert.equal(liveState.teams.alpha.startingPurse, 70 * CR);
+    assert.equal(liveState.teams.bravo.startingPurse, 70 * CR);
+    assert.equal(liveState.config.maxDraftedPerTeam, 4);
+    assert.equal(liveState.config.captainSeparate, true);
+    assert.equal(liveState.players.length, 8); // 2 captains separate, 8 in draft pool!
+
+    // Quick draw player, bid using only valid increments (1/2/5 Cr), reject invalid increment & overspend
+    const drawRes = await reqJson(baseUrl, `/api/tournaments/${simTourId}/live-auction/action`, {
+      method: 'POST',
+      token,
+      body: { type: 'QUICK_DRAW' },
+    });
+    assert.equal(drawRes.status, 200);
+    const activeState = drawRes.json.session.state;
+
+    // Live Budget Intelligence check (70 Cr / 4 slots = 17.50 Cr avg per slot)
+    const intelAlpha = computeTeamLiveBudgetIntelligence(activeState, 'alpha');
+    assert.equal(intelAlpha.startingPurse, 70 * CR);
+    assert.equal(intelAlpha.avgBudgetPerRemainingSlot, Math.floor((70 * CR) / 4));
+    assert.equal(intelAlpha.canAffordRemainingMinimum, true);
+
+    // Invalid bid increment rejected (e.g., 3 Cr)
+    const badBidRes = validateBid(activeState, 'alpha', 3 * CR);
+    assert.equal(badBidRes.ok, false);
+
+    // Bid exceeding ₹70 Cr rejected cleanly (never allows negative purse!)
+    const overState = structuredClone(activeState);
+    overState.currentBid = 70 * CR;
+    overState.highestBidder = 'bravo';
+    assert.equal(validateBid(overState, 'alpha', 1 * CR).ok, false);
   } finally {
     server.close();
     db.close();

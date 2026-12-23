@@ -94,74 +94,88 @@ export function CentralPlayerModal({
           </button>
         </div>
 
-        {/* 3 Separate Price Lifecycle Strip + Appreciation & 4-Factor Summary */}
+        {/* 5 Distinct Price Lifecycle Cards + Conversion Audit */}
         {(() => {
-          const orderedTours = [...snapshot.tournaments].sort((a, b) =>
-            a.createdAt.localeCompare(b.createdAt)
-          );
-          const latestRoster = profile.rosters[profile.rosters.length - 1] ?? null;
-          const prevRoster =
-            profile.rosters.length >= 2 ? profile.rosters[profile.rosters.length - 2] : null;
-          const latestVal = profile.valuations.find((v) => v.status === 'APPROVED') ?? profile.valuations[0];
-          const openingBase = latestRoster?.auctionBasePriceInr ?? player.initialBasePriceInr;
-          const paidPrice =
-            latestRoster?.role === 'DRAFTED' && latestRoster.purchasePriceInr > 0
-              ? latestRoster.purchasePriceInr
+          const s1Roster = profile.rosters.find((r) => r.tournamentId === 'tour_spl_s1') ?? null;
+          const s2Roster = profile.rosters.find((r) => r.tournamentId === 'tour_spl_s2') ?? null;
+          const s2Lot = profile.auctions.find((l) => l.tournamentId === 'tour_spl_s2') ?? null;
+          const s1Val =
+            profile.valuations.find((v) => v.tournamentId === 'tour_spl_s1' && v.status === 'APPROVED') ??
+            profile.valuations[0];
+
+          const s1OrigBase = s1Roster?.auctionBasePriceInr ?? player.initialBasePriceInr;
+          const s1PaidPrice =
+            s1Roster?.role === 'DRAFTED' && s1Roster.purchasePriceInr > 0
+              ? s1Roster.purchasePriceInr
               : null;
-          const anchorPrice = paidPrice ?? openingBase;
-          const deltaInr = player.currentBasePriceInr - anchorPrice;
-          const deltaPct =
-            anchorPrice > 0 ? Number(((deltaInr / anchorPrice) * 100).toFixed(1)) : 0;
-          const latestSeason = latestRoster
-            ? orderedTours.find((t) => t.id === latestRoster.tournamentId)?.season ?? latestRoster.season
-            : 'Opening';
+          const s1FinalMarket =
+            player.season1FinalMarketInr ??
+            s1Val?.finalBasePriceInr ??
+            s1Val?.suggestedBasePriceInr ??
+            player.currentBasePriceInr;
+          const s2OpeningBase = s2Lot?.basePriceInr ?? player.currentBasePriceInr;
+          const s2PaidPrice =
+            s2Roster?.role === 'DRAFTED' && s2Roster.purchasePriceInr > 0
+              ? s2Roster.purchasePriceInr
+              : s2Lot?.purchasePriceInr ?? null;
+
+          const s1DeltaInr = s1FinalMarket - s1OrigBase;
+          const s1DeltaPct =
+            s1Val?.changePct ??
+            (s1OrigBase > 0 ? Number(((s1DeltaInr / s1OrigBase) * 100).toFixed(2)) : 0);
 
           return (
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
               <div className="broadcast-subpanel p-3">
-                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
-                  PREV TOUR BASE
+                <div className="font-mono text-[9px] uppercase text-on-surface-muted">
+                  1. S1 ORIG BASE
                 </div>
                 <div className="mt-1 font-mono text-base font-bold tabular-nums text-on-surface-muted">
-                  {prevRoster
-                    ? `${formatCroresShort(prevRoster.auctionBasePriceInr)} (${prevRoster.season})`
-                    : 'N/A (Debut Season)'}
+                  {formatCroresShort(s1OrigBase)}
                 </div>
               </div>
               <div className="broadcast-subpanel p-3">
-                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
-                  BASE PRICE ({latestSeason})
-                </div>
-                <div className="mt-1 font-mono text-base font-bold tabular-nums text-on-surface">
-                  {formatCroresShort(openingBase)}
-                </div>
-              </div>
-              <div className="broadcast-subpanel p-3">
-                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
-                  AUCTION PURCHASE PRICE
+                <div className="font-mono text-[9px] uppercase text-on-surface-muted">
+                  2. S1 WINNING BID
                 </div>
                 <div className="mt-1 font-mono text-base font-bold tabular-nums text-sky-300">
-                  {paidPrice !== null ? formatCroresShort(paidPrice) : 'Retained Captain'}
+                  {s1PaidPrice !== null ? formatCroresShort(s1PaidPrice) : 'S1 Captain'}
                 </div>
               </div>
               <div className="broadcast-subpanel p-3">
-                <div className="font-mono text-[10px] uppercase text-on-surface-muted">
-                  CURRENT MARKET ({latestVal ? `${latestVal.breakdown.performanceScore}/100` : 'N/A'})
+                <div className="font-mono text-[9px] uppercase text-on-surface-muted">
+                  3. S1 FINAL MARKET ({s1Val ? `${s1Val.breakdown.performanceScore}/100` : 'S1'})
                 </div>
-                <div className="mt-1 flex flex-wrap items-baseline gap-1.5 font-mono text-base font-bold tabular-nums text-gold">
-                  <span>{formatCroresShort(player.currentBasePriceInr)}</span>
+                <div className="mt-1 flex flex-wrap items-baseline gap-1 font-mono text-base font-bold tabular-nums text-on-surface">
+                  <span>{formatCroresShort(s1FinalMarket)}</span>
                   <span
-                    className={`text-[11px] ${
-                      deltaInr > 0
+                    className={`text-[10px] ${
+                      s1DeltaInr > 0
                         ? 'text-emerald-400'
-                        : deltaInr < 0
+                        : s1DeltaInr < 0
                           ? 'text-red-400'
                           : 'text-on-surface-muted'
                     }`}
                   >
-                    ({deltaInr >= 0 ? '+' : ''}
-                    {deltaPct}%)
+                    ({s1DeltaPct >= 0 ? '+' : ''}
+                    {s1DeltaPct}%)
                   </span>
+                </div>
+              </div>
+              <div className="broadcast-subpanel border border-gold/40 bg-gold/10 p-3">
+                <div className="font-mono text-[9px] uppercase text-gold">
+                  4. S2 OPENING BASE
+                </div>
+                <div className="mt-1 font-mono text-base font-extrabold tabular-nums text-gold">
+                  {formatCroresShort(s2OpeningBase)}
+                </div>
+              </div>
+              <div className="broadcast-subpanel p-3">
+                <div className="font-mono text-[9px] uppercase text-on-surface-muted">
+                  5. S2 WINNING BID
+                </div>
+                <div className="mt-1 font-mono text-base font-bold tabular-nums text-emerald-300">
+                  {s2PaidPrice !== null ? formatCroresShort(s2PaidPrice) : 'Pending'}
                 </div>
               </div>
             </div>

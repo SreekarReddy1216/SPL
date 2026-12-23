@@ -31,6 +31,7 @@ const BACKUP_TABLES = [
   'match_player_performances',
   'mvp_awards',
   'player_valuation_history',
+  'auction_opening_conversions',
   'audit_logs',
 ] as const;
 

@@ -1914,6 +1914,106 @@ export function computeAuctionAnalytics(state: AuctionState): AuctionAnalyticsSn
   };
 }
 
+export interface TeamLiveBudgetIntelligence {
+  teamId: TeamId;
+  startingPurse: number;
+  spent: number;
+  remainingPurse: number;
+  filledSlots: number;
+  remainingSlots: number;
+  maxSlots: number;
+  avgBudgetPerRemainingSlot: number;
+  proposedNextBid: number;
+  projectedSpendingAfterBid: number;
+  remainingPurseAfterBid: number;
+  remainingSlotsAfterBid: number;
+  minRequiredAfterBid: number;
+  canAffordRemainingMinimum: boolean;
+  budgetWarning: string | null;
+}
+
+/**
+ * Live Budget Intelligence for active captain bidding:
+ * - Calculates Average Available Budget Per Remaining Slot = Remaining Purse / Remaining Drafted Slots
+ * - Projects squad spend and checks whether a proposed next bid leaves enough purse
+ *   for the team's remaining slots at their current minimum opening prices.
+ */
+export function computeTeamLiveBudgetIntelligence(
+  state: AuctionState,
+  teamId: TeamId,
+  incrementOverride?: number
+): TeamLiveBudgetIntelligence {
+  const fin = computeFinancialSnapshot(state);
+  const team = state.teams[teamId];
+  const maxSlots = getSlotsPerTeam(state);
+  const filledSlots = team.players.length;
+  const remainingSlots = Math.max(0, maxSlots - filledSlots);
+  const startingPurse =
+    teamId === 'alpha' ? fin.alphaStartingPurse : fin.bravoStartingPurse;
+  const spent = teamId === 'alpha' ? fin.alphaSpent : fin.bravoSpent;
+  const remainingPurse = teamId === 'alpha' ? fin.alphaPurse : fin.bravoPurse;
+
+  const avgBudgetPerRemainingSlot =
+    remainingSlots > 0 ? Math.floor(remainingPurse / remainingSlots) : 0;
+
+  const activePlayer = state.players.find((p) => p.id === state.activePlayerId) ?? null;
+  const proposedNextBid = activePlayer
+    ? getNextValidBid(state, incrementOverride)
+    : 0;
+  const projectedSpendingAfterBid = spent + proposedNextBid;
+  const remainingPurseAfterBid = remainingPurse - proposedNextBid;
+  const remainingSlotsAfterBid = Math.max(0, remainingSlots - 1);
+
+  const otherAvailableAsc = state.players
+    .filter(
+      (p) =>
+        p.id !== state.activePlayerId &&
+        p.status === 'AVAILABLE'
+    )
+    .map((p) => Math.trunc(p.basePrice))
+    .sort((a, b) => a - b);
+
+  const minRequiredAfterBid = otherAvailableAsc
+    .slice(0, remainingSlotsAfterBid)
+    .reduce((sum, v) => sum + v, 0);
+
+  const canAffordRemainingMinimum =
+    remainingPurseAfterBid >= minRequiredAfterBid;
+
+  let budgetWarning: string | null = null;
+  if (activePlayer && remainingSlots > 0 && state.highestBidder !== teamId) {
+    if (remainingPurseAfterBid < 0) {
+      budgetWarning = `Proposed bid exceeds remaining purse (${formatINR(remainingPurse)}).`;
+    } else if (!canAffordRemainingMinimum) {
+      budgetWarning = `Warning: A ${formatINR(proposedNextBid)} bid leaves ${formatINR(remainingPurseAfterBid)}, insufficient for ${remainingSlotsAfterBid} remaining slot(s) min ${formatINR(minRequiredAfterBid)}.`;
+    } else if (
+      remainingSlotsAfterBid > 0 &&
+      Math.floor(remainingPurseAfterBid / remainingSlotsAfterBid) <
+        (otherAvailableAsc[remainingSlotsAfterBid - 1] ?? 0)
+    ) {
+      budgetWarning = `Tight cap: Avg left drops to ${formatINR(Math.floor(remainingPurseAfterBid / remainingSlotsAfterBid))}/slot for ${remainingSlotsAfterBid} open slot(s).`;
+    }
+  }
+
+  return {
+    teamId,
+    startingPurse,
+    spent,
+    remainingPurse,
+    filledSlots,
+    remainingSlots,
+    maxSlots,
+    avgBudgetPerRemainingSlot,
+    proposedNextBid,
+    projectedSpendingAfterBid,
+    remainingPurseAfterBid,
+    remainingSlotsAfterBid,
+    minRequiredAfterBid,
+    canAffordRemainingMinimum,
+    budgetWarning,
+  };
+}
+
 export function buildAnalyticsJSON(state: AuctionState): string {
   const analytics = computeAuctionAnalytics(state);
   return JSON.stringify(

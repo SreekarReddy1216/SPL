@@ -1,5 +1,9 @@
 import { Eye, Layers, Trophy } from 'lucide-react';
-import { formatCroresShort, getCanonicalTournamentComputed } from '../../engine/leagueAnalytics';
+import {
+  formatCroresShort,
+  formatTournamentDate,
+  getCanonicalTournamentComputed,
+} from '../../engine/leagueAnalytics';
 import type { LeagueSnapshot } from '../../types/league';
 import { SectionHeader, StatusNotice, StatusPill } from '../ui/BroadcastPrimitives';
 
@@ -8,6 +12,41 @@ interface TournamentsAndHistoryViewProps {
   selectedTournamentId: string;
   onSelectTournament: (id: string) => void;
   onNavigateToSection: (route: string) => void;
+}
+
+function formatUpcomingSummary(snapshot: LeagueSnapshot, tournamentId: string): {
+  text: string;
+  isLiveAuction: boolean;
+} {
+  const tts = snapshot.tournamentTeams.filter((tt) => tt.tournamentId === tournamentId);
+  const allCaps = tts.length >= 2 && tts.every((tt) => Boolean(tt.captainPlayerId));
+  const capSummary = allCaps
+    ? tts
+        .map((tt) => {
+          const tm = snapshot.teams.find((t) => t.id === tt.teamId)?.shortName ?? tt.teamId;
+          const cap = snapshot.players.find((p) => p.id === tt.captainPlayerId)?.name ?? 'TBD';
+          return `${tm}: ${cap}`;
+        })
+        .join(' & ')
+    : 'TO BE SELECTED';
+  const aucStatus =
+    snapshot.auctions.find((a) => a.tournamentId === tournamentId)?.status ?? 'PENDING';
+  const isLiveAuction = aucStatus === 'LIVE';
+  const isCompletedAuction = aucStatus === 'COMPLETED';
+  const auctionText = isCompletedAuction
+    ? 'COMPLETED (8/8 SOLD)'
+    : isLiveAuction
+    ? 'LIVE / UNLOCKED'
+    : 'NOT STARTED';
+  const rosterStatus = isCompletedAuction
+    ? 'COMPLETE (4/4 + Captains)'
+    : allCaps
+    ? '2 Captains (4 Draft Slots/Team)'
+    : 'EMPTY';
+  return {
+    text: `Competition: NOT STARTED • Auction: ${auctionText} • Captains: ${capSummary} • Rosters: ${rosterStatus}`,
+    isLiveAuction: isLiveAuction || isCompletedAuction,
+  };
 }
 
 export function TournamentsAndHistoryView({
@@ -61,9 +100,12 @@ export function TournamentsAndHistoryView({
                     {tour.name}
                   </div>
                   <div className="mt-1 font-mono text-[11px] text-on-surface-muted tabular-nums">
-                    {comp.seriesScore.completedMatches}/{tour.totalMatches} Matches •{' '}
-                    {comp.seriesScore.totalEliminations} Elims • Spend{' '}
-                    {formatCroresShort(comp.financialSummary.totalSpentInr)}
+                    Starts {formatTournamentDate(tour.startDate)} • {tour.format}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-on-surface-muted tabular-nums">
+                    {tour.status === 'UPCOMING'
+                      ? formatUpcomingSummary(snapshot, tour.id).text
+                      : `${comp.seriesScore.completedMatches}/${tour.totalMatches} Matches • ${comp.seriesScore.totalEliminations} Elims • Spend ${formatCroresShort(comp.financialSummary.totalSpentInr)}`}
                   </div>
                   {champion && (
                     <div className="mt-1 font-mono text-xs text-gold">
@@ -137,8 +179,20 @@ export function TournamentsAndHistoryView({
                             {tour.name}
                           </div>
                           <div className="text-[10px] text-on-surface-muted">
-                            {tour.startDate} – {tour.endDate} • {tour.format}
+                            Start: {formatTournamentDate(tour.startDate)} • End: {formatTournamentDate(tour.endDate)} • {tour.format}
                           </div>
+                          {tour.status === 'UPCOMING' && (() => {
+                            const summary = formatUpcomingSummary(snapshot, tour.id);
+                            return (
+                              <div
+                                className={`mt-0.5 text-[10px] font-bold ${
+                                  summary.isLiveAuction ? 'text-emerald-300' : 'text-amber-300'
+                                }`}
+                              >
+                                {summary.text}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="px-2 py-3">
                           <StatusPill
@@ -237,8 +291,12 @@ export function TournamentsAndHistoryView({
                         {tv.team.name}
                       </div>
                       <div className="text-[11px] text-on-surface-muted">
-                        Captain: <strong className="text-on-surface">{tv.captain?.name ?? 'TBD'}</strong> •{' '}
-                        Spent {formatCroresShort(tv.totalSpentInr)}
+                        Captain:{' '}
+                        <strong className="text-on-surface">
+                          {tv.captain?.name ??
+                            (selectedTour.status === 'UPCOMING' ? 'TO BE SELECTED' : 'TBD')}
+                        </strong>{' '}
+                        • Spent {formatCroresShort(tv.totalSpentInr)}
                       </div>
                     </div>
                     <div className="text-right">
