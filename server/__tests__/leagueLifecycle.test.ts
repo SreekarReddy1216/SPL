@@ -357,7 +357,7 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const centralSreekar = computeCentralPlayerProfile(finalSnap, 'player_sreekar')!;
     assert.equal(centralSreekar.totalTournaments, 3);
     assert.equal(centralSreekar.rosters.length, 3);
-    assert.equal(centralSreekar.totalMvps, 4); // S1 (M1+M3+M4) + test S2 M1
+    assert.equal(centralSreekar.totalMvps, 5); // S1 (M1+M3+M4) + S2 M1 + test M1
 
     // Verify Season 1 historical match & roster totals are 100% untouched!
     const finalS1Lb = computeTournamentLeaderboard(finalSnap, 'tour_spl_s1', 'eliminations');
@@ -404,20 +404,20 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
     const viewerBackup = await reqJson(baseUrl, '/api/admin/db/backup', { token: viewerToken });
     assert.equal(viewerBackup.status, 403);
 
-    // Admin integrity check passes cleanly (schema v20, 0 FK violations)
+    // Admin integrity check passes cleanly (schema v22, 0 FK violations)
     const intRes = await reqJson(baseUrl, '/api/admin/db/integrity', { token });
     assert.equal(intRes.status, 200);
     assert.equal(intRes.json.healthy, true);
-    assert.equal(intRes.json.schemaVersion, 20);
+    assert.equal(intRes.json.schemaVersion, 22);
     assert.equal(intRes.json.foreignKeyViolations, 0);
-    assert.equal(intRes.json.migrations.length, 20);
+    assert.equal(intRes.json.migrations.length, 22);
 
     // Export verified checksummed backup of Season 1 + Season 2 + Test Season state
     const backupRes = await reqJson(baseUrl, '/api/admin/db/backup', { token });
     assert.equal(backupRes.status, 200);
     const backupBundle = backupRes.json;
     assert.equal(backupBundle.backupFormatVersion, 1);
-    assert.equal(backupBundle.schemaVersion, 20);
+    assert.equal(backupBundle.schemaVersion, 22);
     assert.equal(backupBundle.counts.tournaments, 3);
 
     // Create a post-backup Season 3 tournament so restore clearly rolls state back cleanly
@@ -512,8 +512,8 @@ test('End-to-End Multi-Tournament Lifecycle, RBAC Permissions, ACID Auction/Budg
       body: legacyBundle,
     });
     assert.equal(legacyRestore.status, 200);
-    assert.equal(legacyRestore.json.report.schemaVersion, 20);
-    assert.equal(legacyRestore.json.report.migrations.length, 20);
+    assert.equal(legacyRestore.json.report.schemaVersion, 22);
+    assert.equal(legacyRestore.json.report.migrations.length, 22);
   } finally {
     server.close();
     db.close();
@@ -996,10 +996,14 @@ test('Cross-Page Canonical Consistency, Live Session Sync & Multi-Season Isolati
             (s, m) => s + (m.performances.find((pf) => pf.playerId === lbRow.player.id)?.eliminations ?? 0),
             0
           );
+      const s2Mvps =
+        snap.matches
+          .filter((m) => m.tournamentId === 'tour_spl_s2' && m.status === 'COMPLETED')
+          .filter((m) => m.mvpPlayerIds.includes(lbRow.player.id)).length;
       assert.ok(prof);
       assert.equal(prof.totalEliminations, (lbRow.totalEliminations ?? 0) + s2M1Elims);
       assert.equal(gaPlayerElims, lbRow.totalEliminations);
-      assert.equal(prof.totalMvps, lbRow.mvpCount);
+      assert.equal(prof.totalMvps, lbRow.mvpCount + s2Mvps);
       if (marketRow) {
         assert.equal(
           marketRow.currentBasePriceInr,
@@ -1971,7 +1975,7 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
     const s2M1 = s2Matches.find((m) => m.matchNumber === 1)!;
     assert.equal(s2M1.status, 'COMPLETED');
     assert.equal(s2M1.winnerTeamId, 'ace');
-    assert.equal(s2M1.mvpPlayerIds.length, 0); // Do not assign Match MVP until officially provided
+    assert.deepEqual(s2M1.mvpPlayerIds, ['player_sreekar']);
     assert.equal(s2M1.performances.length, 10);
     assert.equal(
       s2M1.performances.filter((p) => p.teamId === 'ace').reduce((s, p) => s + (p.eliminations ?? 0), 0),
@@ -1988,6 +1992,37 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
       assert.equal(pf.timesEliminated, null);
     }
 
+    // Verify Season 2 Match 2 totals (Team Ace 67 kills / 55 assists / 13,848 dmg vs Intrepid 34 / 18 / 9,424)
+    const s2M2 = s2Matches.find((m) => m.matchNumber === 2)!;
+    assert.equal(s2M2.status, 'COMPLETED');
+    assert.equal(s2M2.winnerTeamId, 'ace');
+    assert.deepEqual(s2M2.mvpPlayerIds, ['player_harsh']);
+    assert.equal(s2M2.performances.length, 10);
+    assert.equal(
+      s2M2.performances.filter((p) => p.teamId === 'ace').reduce((s, p) => s + (p.eliminations ?? 0), 0),
+      67
+    );
+    assert.equal(
+      s2M2.performances.filter((p) => p.teamId === 'intrepid').reduce((s, p) => s + (p.eliminations ?? 0), 0),
+      34
+    );
+    assert.equal(
+      s2M2.performances.filter((p) => p.teamId === 'ace').reduce((s, p) => s + (p.damageDealt ?? 0), 0),
+      13_848
+    );
+    assert.equal(
+      s2M2.performances.filter((p) => p.teamId === 'intrepid').reduce((s, p) => s + (p.damageDealt ?? 0), 0),
+      9_424
+    );
+
+    // Idempotent re-run of applySeason2Match2Result must NEVER duplicate performances or change Match 1
+    const { applySeason2Match2Result } = await import('../matchImport');
+    applySeason2Match2Result(db);
+    assert.equal(
+      (db.prepare(`SELECT COUNT(*) AS c FROM match_player_performances WHERE match_id = 'match_s2_m2'`).get() as any).c,
+      10
+    );
+
     const s2Auc = closedSnap.auctions.find((a) => a.tournamentId === 'tour_spl_s2')!;
     assert.equal(s2Auc.status, 'COMPLETED');
     const s2Lots = closedSnap.auctionLots.filter((l) => l.tournamentId === 'tour_spl_s2');
@@ -2001,30 +2036,33 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
       assert.equal(lot.winningTeamId, exp.team);
     }
 
-    // Season 2 computed standings & eliminations (Team Ace 1–0 INTREPID, 49 vs 47 = 96 total, 0 MVPs)
+    // Season 2 computed standings & cumulative M1+M2 eliminations (Team Ace 2–0 INTREPID, 116 vs 81 = 197 total, 0 MVPs)
     const s2Computed = getCanonicalTournamentComputed(closedSnap, 'tour_spl_s2');
-    assert.equal(s2Computed.seriesScore.completedMatches, 1);
-    assert.equal(s2Computed.seriesScore.teamAWins, 1);
+    assert.equal(s2Computed.seriesScore.completedMatches, 2);
+    assert.equal(s2Computed.seriesScore.teamAWins, 2);
     assert.equal(s2Computed.seriesScore.teamBWins, 0);
-    assert.equal(s2Computed.seriesScore.totalEliminations, 96);
-    const expectedS2M1Elims: Record<string, number> = {
-      player_sai: 15,
-      player_harsh: 5,
-      player_sreekar: 16,
-      player_arpit: 5,
-      player_manish: 8,
-      player_vansh: 13,
-      player_ankur: 13,
-      player_deepak: 13,
-      player_ajay: 5,
-      player_prashanth: 3,
+    assert.equal(s2Computed.seriesScore.totalEliminations, 197);
+    assert.equal(s2Computed.seriesScore.totalDamageDealt, 23_272);
+    const expectedS2CumElims: Record<string, number> = {
+      player_sai: 28,
+      player_manish: 27,
+      player_harsh: 26,
+      player_sreekar: 25,
+      player_ankur: 24,
+      player_vansh: 23,
+      player_deepak: 19,
+      player_arpit: 10,
+      player_ajay: 9,
+      player_prashanth: 6,
     };
     for (const row of s2Computed.leaderboard) {
       const exp = expectedS2TeamByPlayer[row.player.id]!;
       assert.equal(row.teamName, exp.team === 'ace' ? 'ACE' : 'INTREPID');
-      assert.equal(row.matchesPlayed, 1);
-      assert.equal(row.totalEliminations, expectedS2M1Elims[row.player.id]);
-      assert.equal(row.mvpCount, 0);
+      assert.equal(row.matchesPlayed, 2);
+      assert.equal(row.totalEliminations, expectedS2CumElims[row.player.id]);
+      const expectedS2Mvp =
+        row.player.id === 'player_sreekar' || row.player.id === 'player_harsh' ? 1 : 0;
+      assert.equal(row.mvpCount, expectedS2Mvp);
     }
 
     // 5. Verify Season 2 Auction Lobby Profiles & Reconciled Live Session State
@@ -2041,8 +2079,8 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
       assert.equal(p.player.rosterStatus, exp.rosterStatus);
       assert.equal(p.lotStatus, isS2Cap ? null : 'SOLD');
       assert.equal(p.finalSoldPriceInr, isS2Cap ? null : exp.paid);
-      assert.equal(p.currentTournamentStats.matchesPlayed, 1);
-      assert.equal(p.currentTournamentStats.totalElims, expectedS2M1Elims[p.player.id]);
+      assert.equal(p.currentTournamentStats.matchesPlayed, 2);
+      assert.equal(p.currentTournamentStats.totalElims, expectedS2CumElims[p.player.id]);
       assert.equal(p.careerStats.firstDeaths, null);
       assert.equal(p.valuation.formulaVersion, SEASON_2_FORMULA_VERSION);
       assert.equal(p.valuation.compressionMedianInr, 93_850_000); // Exact ₹9.385 Cr median!
@@ -2057,10 +2095,10 @@ test('Season 1 Match 5 & Best of 7 Championship Conclusion: 4–1 Title, 5 MVPs,
     }
 
     const sreekarLobby = lobbyProfiles.find((p) => p.player.id === 'player_sreekar')!;
-    assert.equal(sreekarLobby.careerStats.matchesPlayed, 6);
-    assert.equal(sreekarLobby.careerStats.totalElims, 91); // 75 S1 + 16 S2 M1
-    assert.equal(sreekarLobby.careerStats.damageMatchesCount, 3); // Match 2, Match 5 & S2 Match 1 unavailable damage excluded!
-    assert.equal(sreekarLobby.careerStats.matchMvps, 3);
+    assert.equal(sreekarLobby.careerStats.matchesPlayed, 7);
+    assert.equal(sreekarLobby.careerStats.totalElims, 100); // 75 S1 + 16 M1 + 9 M2
+    assert.equal(sreekarLobby.careerStats.damageMatchesCount, 4); // M1,M3,M4 S1 + M2 S2 (M2/M5 S1 & M1 S2 excluded!)
+    assert.equal(sreekarLobby.careerStats.matchMvps, 4); // 3 S1 + 1 S2 M1
     assert.equal(sreekarLobby.careerStats.overallTournamentMvps, 1);
     assert.equal(sreekarLobby.rankings.overallCareerRank, 1);
     assert.equal(sreekarLobby.rankings.eliminationRank, 1);

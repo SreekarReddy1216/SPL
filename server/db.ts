@@ -31,7 +31,9 @@ import {
   applySeason1Match3Result,
   applySeason1Match4Result,
   applySeason2EconomyOverhaul,
+  applySeason2Match1And2Mvps,
   applySeason2Match1Result,
+  applySeason2Match2Result,
   applySreekarMatch3And4Mvps,
   assignSeason2OfficialCaptainsAndUnlockAuction,
   closeSeasonOneAndPrepareSeasonTwo,
@@ -45,7 +47,7 @@ import {
 } from './valuationEngine';
 
 const CR = 10_000_000; // ₹1 Crore = 10,000,000 INR
-export const CURRENT_SCHEMA_VERSION = 20;
+export const CURRENT_SCHEMA_VERSION = 22;
 
 const SEASON1_SCREENSHOT_ALLOCATIONS = [
   { id: 'player_ankur', team: 'intrepid', base: 25 * CR, price: 44 * CR, method: 'NORMAL_SOLD' },
@@ -1033,6 +1035,28 @@ export function applyVersionedMigrations(db: DatabaseSync, sourceDbFilePath?: st
         });
       },
     },
+    {
+      version: 21,
+      name: 'import_season2_match2_official_result',
+      up: () => {
+        applySeason2Match2Result(db, {
+          actorUserId: 'system',
+          actorName: 'Official Season 2 Match 2 Import (Team Ace 2–0, 67–34 Kills, 23,272 Dmg) (v21)',
+          now: '2026-12-23T10:15:00.000Z',
+        });
+      },
+    },
+    {
+      version: 22,
+      name: 'assign_season2_m1_sreekar_m2_harsh_mvps',
+      up: () => {
+        applySeason2Match1And2Mvps(db, {
+          actorUserId: 'system',
+          actorName: 'Official Season 2 MVPs (M1 Sreekar, M2 Harsh) (v22)',
+          now: '2026-12-23T10:20:00.000Z',
+        });
+      },
+    },
   ];
 
   const applied = new Set(getAppliedMigrations(db).map((m) => m.version));
@@ -1546,6 +1570,16 @@ function seedSeasonOneIfEmpty(db: DatabaseSync): void {
       actorUserId: 'system',
       actorName: 'Official Season 2 Match 1 Seed (Team Ace 1–0, 49–47 Elims)',
       now: '2026-12-23T09:50:00.000Z',
+    });
+    applySeason2Match2Result(db, {
+      actorUserId: 'system',
+      actorName: 'Official Season 2 Match 2 Seed (Team Ace 2–0, 67–34 Kills)',
+      now: '2026-12-23T10:15:00.000Z',
+    });
+    applySeason2Match1And2Mvps(db, {
+      actorUserId: 'system',
+      actorName: 'Official Season 2 MVPs Seed (M1 Sreekar, M2 Harsh)',
+      now: '2026-12-23T10:20:00.000Z',
     });
 
     // Historical initial valuation anchor check already synchronized by closeSeasonOneAndPrepareSeasonTwo; skip duplicate pre-closure loop

@@ -2080,3 +2080,307 @@ export function applySeason2Match1Result(
     valuationsUpdated,
   };
 }
+
+export interface Season2Match2ResultSummary {
+  applied: boolean;
+  tournamentStatus: string;
+  matchStatus: string;
+  winnerTeamId: string;
+  aceEliminations: number;
+  intrepidEliminations: number;
+  totalEliminations: number;
+  aceDamage: number;
+  intrepidDamage: number;
+  totalDamage: number;
+  matchedCount: number;
+  valuationsUpdated: number;
+}
+
+const SEASON2_MATCH2_PLAYER_ROWS: ReadonlyArray<{
+  playerId: string;
+  teamId: 'ace' | 'intrepid';
+  eliminations: number;
+  assists: number;
+  timesEliminated: number;
+  damageDealt: number;
+}> = [
+  { playerId: 'player_sai', teamId: 'ace', eliminations: 13, assists: 13, timesEliminated: 7, damageDealt: 2569 },
+  { playerId: 'player_harsh', teamId: 'ace', eliminations: 21, assists: 8, timesEliminated: 7, damageDealt: 3480 },
+  { playerId: 'player_sreekar', teamId: 'ace', eliminations: 9, assists: 9, timesEliminated: 8, damageDealt: 2496 },
+  { playerId: 'player_arpit', teamId: 'ace', eliminations: 5, assists: 11, timesEliminated: 7, damageDealt: 1289 },
+  { playerId: 'player_manish', teamId: 'ace', eliminations: 19, assists: 14, timesEliminated: 6, damageDealt: 4014 },
+  { playerId: 'player_vansh', teamId: 'intrepid', eliminations: 10, assists: 2, timesEliminated: 13, damageDealt: 2240 },
+  { playerId: 'player_ankur', teamId: 'intrepid', eliminations: 11, assists: 3, timesEliminated: 14, damageDealt: 3379 },
+  { playerId: 'player_deepak', teamId: 'intrepid', eliminations: 6, assists: 5, timesEliminated: 13, damageDealt: 1257 },
+  { playerId: 'player_ajay', teamId: 'intrepid', eliminations: 4, assists: 3, timesEliminated: 14, damageDealt: 997 },
+  { playerId: 'player_prashanth', teamId: 'intrepid', eliminations: 3, assists: 5, timesEliminated: 13, damageDealt: 1551 },
+];
+
+const SEASON2_MATCH2_NOTES =
+  'Official Season 2 Match 2: TEAM ACE defeated INTREPID ESPORTS 67–34 eliminations (101 combined), 55–18 assists, 13,848–9,424 damage (23,272 combined), in-game wins 13–6. Series score: Team Ace 2–0 Intrepid Esports. Match MVP pending official announcement.';
+
+/**
+ * Records official SPL Season 2 Match 2 result idempotently without modifying Match 1,
+ * Season 1 history, or Season 2 auctions, and recalculates 4-factor valuations.
+ */
+export function applySeason2Match2Result(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+    syncValuations?: boolean;
+  }
+): Season2Match2ResultSummary {
+  const s2Id = 'tour_spl_s2';
+  const m2Id = 'match_s2_m2';
+  const now = options?.now ?? '2026-12-23T10:15:00.000Z';
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 2 Match 2 Official Import (v21)';
+
+  const s2 = db.prepare(`SELECT id FROM tournaments WHERE id = ?`).get(s2Id) as { id: string } | undefined;
+  if (!s2) {
+    return {
+      applied: false,
+      tournamentStatus: 'MISSING',
+      matchStatus: 'MISSING',
+      winnerTeamId: 'ace',
+      aceEliminations: 0,
+      intrepidEliminations: 0,
+      totalEliminations: 0,
+      aceDamage: 0,
+      intrepidDamage: 0,
+      totalDamage: 0,
+      matchedCount: 0,
+      valuationsUpdated: 0,
+    };
+  }
+
+  // Validate exact verified totals before committing
+  const aceRows = SEASON2_MATCH2_PLAYER_ROWS.filter((r) => r.teamId === 'ace');
+  const intRows = SEASON2_MATCH2_PLAYER_ROWS.filter((r) => r.teamId === 'intrepid');
+  const aceElims = aceRows.reduce((s, r) => s + r.eliminations, 0);
+  const intElims = intRows.reduce((s, r) => s + r.eliminations, 0);
+  const aceDmg = aceRows.reduce((s, r) => s + r.damageDealt, 0);
+  const intDmg = intRows.reduce((s, r) => s + r.damageDealt, 0);
+
+  if (aceElims !== 67 || intElims !== 34 || aceDmg !== 13848 || intDmg !== 9424) {
+    throw new Error('Season 2 Match 2 totals mismatch detected before persistence.');
+  }
+
+  // Ensure Match 2 is marked COMPLETED (winner: Team Ace; series now 2–0)
+  db.prepare(
+    `INSERT INTO matches (id, tournament_id, match_number, day, scheduled_at, format, status, published, team_a_id, team_b_id, winner_team_id, notes)
+     VALUES (?, ?, 2, 1, 'Day 1 • Match 2 (23 Dec)', 'Best of 7', 'COMPLETED', 1, 'ace', 'intrepid', 'ace', ?)
+     ON CONFLICT(id) DO UPDATE SET
+       status = 'COMPLETED',
+       published = 1,
+       winner_team_id = 'ace',
+       scheduled_at = excluded.scheduled_at,
+       format = 'Best of 7',
+       notes = excluded.notes`
+  ).run(m2Id, s2Id, SEASON2_MATCH2_NOTES);
+
+  db.prepare(
+    `UPDATE tournaments
+     SET status = 'LIVE',
+         format = 'Best of 7 • First to 4 Wins',
+         total_matches = 7,
+         wins_to_championship = 4
+     WHERE id = ? AND status != 'COMPLETED'`
+  ).run(s2Id);
+
+  // Idempotently replace ONLY Match 2 performances (never touching Match 1 or MVP awards)
+  db.prepare(`DELETE FROM match_player_performances WHERE match_id = ?`).run(m2Id);
+  db.prepare(`DELETE FROM mvp_awards WHERE match_id = ?`).run(m2Id);
+
+  const perfInputs = SEASON2_MATCH2_PLAYER_ROWS.map((r) => ({
+    playerId: r.playerId,
+    teamId: r.teamId,
+    eliminations: r.eliminations,
+    damageDealt: r.damageDealt,
+    damageTaken: null,
+    timesEliminated: r.timesEliminated,
+    assists: r.assists,
+    survivalTimeSeconds: null,
+    placementContribution: null,
+  }));
+
+  const ratings = computeNormalizedMatchRatings(perfInputs, 'ace', 'COMPLETED', true);
+  const insPerf = db.prepare(
+    `INSERT INTO match_player_performances (
+      id, match_id, tournament_id, player_id, team_id,
+      eliminations, damage_dealt, damage_taken, times_eliminated,
+      assists, survival_time_seconds, placement_contribution,
+      match_rating, rating_status, recorded_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL, NULL, ?, ?, ?)`
+  );
+
+  for (const r of perfInputs) {
+    const ratingObj = ratings[r.playerId] ?? { score: null, status: 'PENDING' };
+    const perfId = `perf_s2_m2_${r.playerId.replace(/^player_/, '')}`;
+    insPerf.run(
+      perfId,
+      m2Id,
+      s2Id,
+      r.playerId,
+      r.teamId,
+      r.eliminations,
+      r.damageDealt,
+      r.timesEliminated,
+      r.assists,
+      ratingObj.score,
+      ratingObj.status,
+      now
+    );
+  }
+
+  let valuationsUpdated = 0;
+  if (options?.syncValuations !== false) {
+    const syncRes = syncAutoPublishedValuations(db, {
+      tournamentId: s2Id,
+      matchId: m2Id,
+      sourceType: 'AUTO_MATCH',
+      actorUserId,
+      actorName,
+      now,
+      triggerEvent: m2Id,
+    });
+    valuationsUpdated = syncRes.updatedCount;
+  }
+
+  db.prepare(
+    `INSERT OR REPLACE INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_2_MATCH_2_COMPLETED', 'match', ?, ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s2_m2_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    actorUserId,
+    actorName,
+    m2Id,
+    'Recorded SPL Season 2 Match 2: TEAM ACE 2–0 INTREPID ESPORTS (67–34 kills, 101 total; 13,848–9,424 dmg, 23,272 total; 13–6 wins, MVP undeclared).',
+    'Official Season 2 Match 2 import.',
+    JSON.stringify({
+      winnerTeamId: 'ace',
+      aceEliminations: aceElims,
+      intrepidEliminations: intElims,
+      totalEliminations: aceElims + intElims,
+      aceDamage: aceDmg,
+      intrepidDamage: intDmg,
+      totalDamage: aceDmg + intDmg,
+      inGameWins: { ace: 13, intrepid: 6 },
+      mvpAwarded: null,
+      valuationsUpdated,
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    tournamentStatus: 'LIVE',
+    matchStatus: 'COMPLETED',
+    winnerTeamId: 'ace',
+    aceEliminations: aceElims,
+    intrepidEliminations: intElims,
+    totalEliminations: aceElims + intElims,
+    aceDamage: aceDmg,
+    intrepidDamage: intDmg,
+    totalDamage: aceDmg + intDmg,
+    matchedCount: perfInputs.length,
+    valuationsUpdated,
+  };
+}
+
+export interface Season2MvpsSummary {
+  applied: boolean;
+  match1MvpId: string;
+  match2MvpId: string;
+  valuationsUpdated: number;
+}
+
+/**
+ * Records official SPL Season 2 Match MVPs (Match 1: Sreekar, Match 2: Harsh) idempotently,
+ * preserves all Match 1 & Match 2 eliminations/telemetry and Season 1 history, and recalculates
+ * 4-factor market valuations with Match MVP factor (15%) active.
+ */
+export function applySeason2Match1And2Mvps(
+  db: DatabaseSync,
+  options?: {
+    actorUserId?: string;
+    actorName?: string;
+    now?: string;
+    syncValuations?: boolean;
+  }
+): Season2MvpsSummary {
+  const s2Id = 'tour_spl_s2';
+  const m1Id = 'match_s2_m1';
+  const m2Id = 'match_s2_m2';
+  const now = options?.now ?? '2026-12-23T10:20:00.000Z';
+  const actorUserId = options?.actorUserId ?? 'system';
+  const actorName = options?.actorName ?? 'Season 2 Match 1 & 2 MVP Awards (v22)';
+
+  const m1 = db.prepare(`SELECT id FROM matches WHERE id = ? AND tournament_id = ?`).get(m1Id, s2Id);
+  const m2 = db.prepare(`SELECT id FROM matches WHERE id = ? AND tournament_id = ?`).get(m2Id, s2Id);
+  if (!m1 || !m2) {
+    return {
+      applied: false,
+      match1MvpId: 'player_sreekar',
+      match2MvpId: 'player_harsh',
+      valuationsUpdated: 0,
+    };
+  }
+
+  db.prepare(`DELETE FROM mvp_awards WHERE match_id IN (?, ?)`).run(m1Id, m2Id);
+  const insMvp = db.prepare(
+    `INSERT INTO mvp_awards (id, match_id, tournament_id, player_id, awarded_at) VALUES (?, ?, ?, ?, ?)`
+  );
+  insMvp.run('mvp_s2_m1_sreekar', m1Id, s2Id, 'player_sreekar', now);
+  insMvp.run('mvp_s2_m2_harsh', m2Id, s2Id, 'player_harsh', now);
+
+  db.prepare(`UPDATE matches SET notes = ? WHERE id = ?`).run(
+    'Official Season 2 Match 1: TEAM ACE defeated INTREPID ESPORTS 49–47 eliminations (96 combined; Rank #1 ACE [9 wins] vs Rank #2 INTREPID [8 wins]). Official Match 1 MVP: Sreekar (TAxDusTieFTR).',
+    m1Id
+  );
+  db.prepare(`UPDATE matches SET notes = ? WHERE id = ?`).run(
+    'Official Season 2 Match 2: TEAM ACE defeated INTREPID ESPORTS 67–34 eliminations (101 combined), 55–18 assists, 13,848–9,424 damage (23,272 combined), in-game wins 13–6. Series score: Team Ace 2–0. Official Match 2 MVP: Harsh (CoolHarshOP).',
+    m2Id
+  );
+
+  let valuationsUpdated = 0;
+  if (options?.syncValuations !== false) {
+    const syncRes = syncAutoPublishedValuations(db, {
+      tournamentId: s2Id,
+      matchId: m2Id,
+      sourceType: 'AUTO_RECALC',
+      actorUserId,
+      actorName,
+      now,
+      triggerEvent: 'S2_M1_M2_MVPS',
+    });
+    valuationsUpdated = syncRes.updatedCount;
+  }
+
+  db.prepare(
+    `INSERT OR REPLACE INTO audit_logs (id, actor_user_id, actor_name, action, entity_type, entity_id, summary, reason, before_json, after_json, created_at)
+     VALUES (?, ?, ?, 'SEASON_2_M1_M2_MVPS_ASSIGNED', 'tournament', ?, ?, ?, NULL, ?, ?)`
+  ).run(
+    `audit_s2_mvps_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    actorUserId,
+    actorName,
+    s2Id,
+    'Assigned Official SPL Season 2 Match MVP awards: Match 1 MVP = Sreekar, Match 2 MVP = Harsh; recalculated 4-factor valuations.',
+    'Official Season 2 Match 1 & Match 2 MVP announcement.',
+    JSON.stringify({
+      match1MvpId: 'player_sreekar',
+      match2MvpId: 'player_harsh',
+      valuationsUpdated,
+    }),
+    now
+  );
+
+  return {
+    applied: true,
+    match1MvpId: 'player_sreekar',
+    match2MvpId: 'player_harsh',
+    valuationsUpdated,
+  };
+}

@@ -713,10 +713,10 @@ export default function App() {
       serverActions: (res) =>
         res.state.activePlayerId
           ? [
-            { type: 'START_SPIN' },
-            { type: 'COMPLETE_SPIN', playerId: res.state.activePlayerId },
-            { type: 'ENTER_AUCTION' },
-          ]
+              { type: 'START_SPIN' },
+              { type: 'COMPLETE_SPIN', playerId: res.state.activePlayerId },
+              { type: 'ENTER_AUCTION' },
+            ]
           : [],
     });
 
@@ -1110,8 +1110,8 @@ export default function App() {
                     type="button"
                     onClick={() => setAnalyticsSubTab('combat')}
                     className={`rounded-sm px-3 py-1 transition-colors ${analyticsSubTab === 'combat'
-                      ? 'bg-primary text-on-primary'
-                      : 'text-on-surface-muted hover:text-on-surface'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface'
                       }`}
                   >
                     Team &amp; Combat
@@ -1120,8 +1120,8 @@ export default function App() {
                     type="button"
                     onClick={() => setAnalyticsSubTab('finance')}
                     className={`rounded-sm px-3 py-1 transition-colors ${analyticsSubTab === 'finance'
-                      ? 'bg-primary text-on-primary'
-                      : 'text-on-surface-muted hover:text-on-surface'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface'
                       }`}
                   >
                     Auction Finance
@@ -1130,8 +1130,8 @@ export default function App() {
                     type="button"
                     onClick={() => setAnalyticsSubTab('series')}
                     className={`rounded-sm px-3 py-1 transition-colors ${analyticsSubTab === 'series'
-                      ? 'bg-primary text-on-primary'
-                      : 'text-on-surface-muted hover:text-on-surface'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface'
                       }`}
                   >
                     Series &amp; In-Game Results
